@@ -4,18 +4,14 @@
 //   默认打开系统临时目录: os.tmpdir()/model-killing-line/index.html（可用 MKL_DIR 环境变量覆盖目录）
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { argv, outputDir } from './lib/net-fetch.mjs';
 
-const argv = (flag) => {
-  const i = process.argv.indexOf(flag);
-  return i === -1 ? null : process.argv[i + 1];
-};
-const DIR = argv('--dir') ?? process.env.MKL_DIR ?? path.join(os.tmpdir(), 'model-killing-line');
+const DIR = outputDir();
 const FILE = argv('--file') ?? path.join(DIR, 'index.html');
 
 if (!existsSync(FILE)) {
-  console.error(`not found: ${FILE} — 先跑 fetch → render → gen-html`);
+  console.error(`not found: ${FILE} — 先跑 fetch → render → build`);
   process.exit(1);
 }
 

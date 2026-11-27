@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const LOGO_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'logos');
+// logo 目录在 skill 根（scripts/lib/ 往上两级），不随引擎代码移动
+const LOGO_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'logos');
 
 export const logoFileOf = (m) => {
   // 分隔符先归一化：三家给同一个模型的写法不一样——
@@ -40,10 +41,10 @@ export const logoFileOf = (m) => {
 };
 
 // 旧 tbench.ai 榜的模型名不带品牌前缀（`Fable 5.1` / `Opus 5`…），但有 model_org 列，
-// 那时按 org 选 logo 更可靠。换源到 Vals AI Terminal-Bench 4.0 后，四张榜的行都
+// 那时按 org 选 logo 更可靠。换源到 Vals AI Terminal-Bench 4.0 后，代价轴各榜的行都
 // 没有 model_org 了（Vals 名字带品牌前缀），这张表只剩历史兼容作用，
 // logoFileOfRow() 会一律回退到上方的前缀匹配。
-export const ORG_LOGO_FILE = Object.freeze({
+const ORG_LOGO_FILE = Object.freeze({
   'OpenAI': 'chatgptlogo.png',
   'Anthropic': 'anthropic-1.svg',
   'Google': 'gemini-sparkle.png',
@@ -68,7 +69,7 @@ export const logoUriOf = (file) => {
 };
 
 /** 模型名 → 内联 data URI（无映射时返回 null） */
-export const logoUriForModel = (m) => {
+const logoUriForModel = (m) => {
   const f = logoFileOf(m);
   return f ? logoUriOf(f) : null;
 };

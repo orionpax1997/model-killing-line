@@ -12,6 +12,14 @@
 //     https://openrouter.ai/models?q=<name> 搜索页，保证每个模型名都可点。
 //
 // 用法: import { normalizeSlug, aaLink, dsLink } from './openrouter.mjs';
+//
+// ⚠ 厂商前缀：榜名带前缀时（'Tencent Hy4'）OR 的 slug 不带（'hy4'）。
+//   厂商名单只写在 lib/canon.mjs（stripVendor）——这里不再抄一份。
+import { readFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
+import { outputDir } from './net-fetch.mjs';
+import { stripVendor } from './canon.mjs';
+
 const normKey = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 /** 去括号 effort 后缀 → 小写 hyphen slug（保留版本号里的点） */
@@ -21,7 +29,7 @@ export const normalizeSlug = (name) => {
   return s.replace(/[^a-z0-9.]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
 };
 
-// AA creator（fetch-aa 抓到的 Creator 列）→ OpenRouter org
+// AA creator（feeds/aa.mjs 抓到的 Creator 列）→ OpenRouter org
 const CREATOR_TO_ORG = new Map(Object.entries({
   'openai': 'openai',
   'google': 'google',
@@ -62,6 +70,7 @@ const PREFIX_TO_ORG = [
   ['deepseek', 'deepseek'],
   ['mimo-', 'xiaomi'],
   ['minimax', 'minimax'],
+  ['mistral', 'mistralai'],
   ['hy3', 'tencent'],
   ['inkling', 'thinkingmachines'],
   ['nemotron', 'nvidia'],
@@ -102,14 +111,71 @@ const SLUG_OVERRIDE = {
 // OR 无详情页（打开是软 404，title 只有 `OpenRouter`），只能走搜索页
 const SEARCH_ONLY = new Set(['qwen3.8-flash-next', 'quasar-438b', 'ling-3.1-flash-1019']);
 
-const searchUrl = (name) => `https://openrouter.ai/models?q=${encodeURIComponent(name)}`;
+export const searchUrl = (name) => `https://openrouter.ai/models?q=${encodeURIComponent(name)}`;
+
+// ---- OR 真实模型 id 清单（详情页链接的「存在性」判据）----
+// 手写 SLUG_OVERRIDE / SEARCH_ONLY 会漏：AA 上新模型一上榜，拼出来的详情页就是软 404
+// （本轮实测 9 个：meta/muse-wonder-full、nvidia/nvidia-nemotron-3-nano-4b…）。
+// openrouter.mjs 这个源每次 fetch 会把 https://openrouter.ai/api/v1/models 的 id 清单
+// 落成 or-ids.json；有了它，build() 才能判断「这个 org/slug 在 OR 上真的存在吗」——
+// 不存在就退回搜索页（宁可搜索页，也不要点进去是个软 404）。
+// 没有清单文件（还没跑 fetch）→ 保持旧行为：能拼就拼。
+let OR_IDS = null;          // Set<string>，小写
+let OR_BY_SLUG = null;      // Map<string, string>：slug → 完整 id（org 猜错时能纠正）
+let OR_IDS_TRIED = false;
+const orIdsPath = () => {
+  try { return path.join(outputDir(), 'or-ids.json'); } catch { return null; }
+};
+const loadOrIds = () => {
+  if (OR_IDS_TRIED) return OR_IDS;
+  OR_IDS_TRIED = true;
+  try {
+    const p = orIdsPath();
+    if (!p || !existsSync(p)) return null;
+    const j = JSON.parse(readFileSync(p, 'utf8'));
+    const ids = (Array.isArray(j) ? j : (j.ids ?? [])).map((s) => String(s).toLowerCase());
+    if (!ids.length) return null;
+    OR_IDS = new Set(ids);
+    OR_BY_SLUG = new Map();
+    for (const id of ids) {
+      const s = id.includes('/') ? id.slice(id.indexOf('/') + 1) : id;
+      if (!OR_BY_SLUG.has(s)) OR_BY_SLUG.set(s, id);   // 同 slug 多 org 时取第一个
+    }
+    return OR_IDS;
+  } catch { return null; }
+};
+
+/** 这个 org/slug 在 OR 上真的存在吗？返回修正后的 id，或 null（该走搜索页）。
+ *  1. 直接命中（org/slug，或它的 :free / :batch 变体）；
+ *  2. org 猜错但 slug 存在 → 用 OR 上真实的那个 id（`nvidia-nemotron-3-nano-4b` → `nvidia/nemotron-3-nano-4b`）。 */
+const orRealId = (org, slug) => {
+  const ids = loadOrIds();
+  if (!ids) return null;                       // 没有清单 → 不校验
+  const id = `${org}/${slug}`.toLowerCase();
+  if (ids.has(id)) return id;
+  if (ids.has(id + ':free') || ids.has(id + ':batch')) return id;
+  const bySlug = OR_BY_SLUG.get(slug.toLowerCase());
+  if (bySlug) return bySlug;
+  return null;
+};
 
 const build = (displayName, slug, org) => {
-  const finalSlug = SLUG_OVERRIDE[slug] ?? slug;
+  // OR 的 qwen 命名不带「qwen-」后面那个横线（qwen3.8-omni-flash / qwen4-max），
+  // 榜上的名字是空格写法（'Qwen 3.8 Omni Flash' → 'qwen-3.8-omni-flash'）→ 去掉。
+  // 2.5 及更老在 OR 上确实是 qwen-2.5-…（带横线），所以只改 3.x / 4.x。
+  const qwenFixed = slug.replace(/^qwen-(?=[34](?:\.|-|$))/, 'qwen');
+  const finalSlug = SLUG_OVERRIDE[qwenFixed] ?? qwenFixed;
   if (!org || SEARCH_ONLY.has(finalSlug)) {
     return { slug: finalSlug, url: searchUrl(displayName), exact: false };
   }
-  return { slug: finalSlug, url: `https://openrouter.ai/${org}/${finalSlug}`, exact: true };
+  const real = orRealId(org, finalSlug);
+  // 有清单且查不到 → 这个模型 OR 上没有（或 slug 对不上）→ 退搜索页，不给软 404
+  if (real === null && loadOrIds()) {
+    return { slug: finalSlug, url: searchUrl(displayName), exact: false };
+  }
+  const realOrg = real ? real.slice(0, real.indexOf('/')) : org;
+  const realSlug = real ? real.slice(real.indexOf('/') + 1) : finalSlug;
+  return { slug: realSlug, url: `https://openrouter.ai/${realOrg}/${realSlug}`, exact: true };
 };
 
 /** AA 行：aaLink(model, creator)，如 ('Muse Spark 1.3 (max)', 'Meta') → meta/muse-spark-1.3 */
@@ -169,7 +235,15 @@ export const tbLink = vcLink;
  *  先把空格/下划线压成连字符再匹配前缀：OpenCode 写 `GPT 6 Luna` / `MiMo-V2.6-Flash`，
  *  不归一化会漏掉 `gpt-`（名字里是空格）这一整批，表现为「同一模型在 AA tab 有详情页、在 OpenCode tab 只有搜索页」。 */
 export const dsLink = (model) => {
-  const s = model.toLowerCase().replace(/[\s_]+/g, '-');
-  const org = (PREFIX_TO_ORG.find(([p]) => s.startsWith(p)) ?? [])[1] ?? null;
-  return build(model, normalizeSlug(model), org);
+  // 先用原名试一次，再用 canon.stripVendor 剥掉厂商前缀试一次。
+  // 以前只用原名：'Tencent Hy4' 匹配不到前缀表里的 ['hy4','tencent']（前缀表记的是**归一化后**
+  // 的写法），于是回退搜索页——同一个模型在 AA tab 有详情页、在订阅两榜 tab 只有搜索页，
+  // 解读里的链接也跟着变搜索页。厂商名单用 canon 的，别在这儿再抄一份。
+  for (const cand of [model, stripVendor(model)]) {
+    const s = cand.toLowerCase().replace(/[\s_]+/g, '-');
+    const org = (PREFIX_TO_ORG.find(([p]) => s.startsWith(p)) ?? [])[1] ?? null;
+    if (org) return build(model, normalizeSlug(cand), org);
+  }
+  // 两个候选都匹配不上 → 搜索页（displayName 用原名，搜索页里搜得到）
+  return build(model, normalizeSlug(model), null);
 };
