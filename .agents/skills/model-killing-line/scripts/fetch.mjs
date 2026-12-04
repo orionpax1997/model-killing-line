@@ -10,20 +10,21 @@
 // 以前这里是裸 top-level await：tb / go 这种可选源网络抖一下，整条管线就停在 fetch，
 // index.html 连上一轮的都生成不出来。
 //
-// 用法: node scripts/fetch.mjs                 # 全部（按依赖顺序：先 aa，订阅两榜依赖它）
+// 用法: node scripts/fetch.mjs                 # 默认集（aa/vc/tb/finance/science/openrouter；plans/go 默认不调）
+//       node scripts/fetch.mjs plans go        # 显式抓订阅两榜（依赖 aa-data.json，先跑 aa）
 //       node scripts/fetch.mjs vc tb           # 只抓这两张
 //       node scripts/fetch.mjs vc --dir /tmp/x # 换产物目录
 //   默认写到 os.tmpdir()/model-killing-line/（--dir / MKL_DIR 可覆盖）
 import path from 'node:path';
 import { argv, outputDir, positional } from './lib/net-fetch.mjs';
-import { FEEDS, FETCH_ORDER, pickFeeds } from './feeds/index.mjs';
+import { FETCH_ORDER, pickFeeds } from './feeds/index.mjs';
 
 const DIR = outputDir();
 const log = (...a) => console.log(...a);
 
 // 指定了某几个源时，只要其中有必需源，失败就该算失败；只选了可选源时全失败也不算错。
 const pickedAll = positional();
-const picks = pickedAll.length ? pickFeeds(pickedAll) : [...FEEDS].sort((a, b) => FETCH_ORDER.indexOf(a.id) - FETCH_ORDER.indexOf(b.id));
+const picks = pickFeeds(pickedAll).slice().sort((a, b) => FETCH_ORDER.indexOf(a.id) - FETCH_ORDER.indexOf(b.id));
 
 const failed = [];
 for (const feed of picks) {

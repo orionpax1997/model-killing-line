@@ -29,10 +29,12 @@ const urlCanon = (url) => normalizeSlug(url.replace(/^https:\/\/openrouter\.ai\/
 // CommandCode 没给分），不是数据没刷新——解读里对应写「按代际推测 ≥ 前代 X」，两边用词必须一致。
 const PENDING_TAG = '<span class="tag tag-warn">⬜ 未实测</span>';
 
-const fmtWeekly = (n) => n >= 1e12 ? (n / 1e12).toFixed(1) + 'T' : n >= 1e9 ? (n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(0) + 'M' : String(n);
+// 「上架多久」的人话写法。公开 API 没有周用量，所以这里不再有 T/B/M token 格式化。
+const fmtFresh = (d) => d == null ? '上架时间未知' : d <= 1 ? '刚上架' : d < 30 ? `${d} 天前上架` : `${Math.round(d / 30)} 个月前上架`;
 // 单价文案：AA 独立信号（OR 上根本没这个模型）没有价格字段，不能无脑 toFixed。
 const priceText = (s) => s.input_price == null ? '价格未公布' : '$' + s.input_price.toFixed(2) + '/M';
-const tmUrl = (m) => `https://openrouter.ai/${m.provider.toLowerCase()}/${m.slug}${m.is_free ? ':free' : ''}`;
+// is_free 已经由调用方传入；slug 里若自带 `:free` 就不再追加（早期数据文件里有带后缀的 slug）。
+const tmUrl = (m) => `https://openrouter.ai/${m.provider.toLowerCase()}/${m.slug}${m.is_free && !m.slug.endsWith(':free') ? ':free' : ''}`;
 
 // unbench 行的副行说明（第 2 列下方小字）：两种来源的措辞不同——
 //   OR 上有、榜上还没有：OR 排名 + 周用量 + 单价或 ctx；
@@ -49,14 +51,14 @@ const tmSubLine = (m) => {
     if (m.aa_time != null) bits.push(m.aa_time + ' min/任务');
     return bits.join(' · ');
   }
-  const wk = m.weekly_tokens ? fmtWeekly(m.weekly_tokens) + '/周' : '周用量不在 OR Top 30';
+  const wk = fmtFresh(m.fresh_days);
   const ctx = m.context_length ? m.context_length.toLocaleString() + ' ctx' : 'AA 独家';
   const price = m.is_free
     ? '免费 · ' + ctx
     : (m.input_price != null && m.output_price != null
       ? '$' + m.input_price.toFixed(2) + '/M 输入 · $' + m.output_price.toFixed(2) + '/M 输出 · ' + ctx
       : 'AA highlight · ' + ctx);
-  return (m.rank != null ? 'OR Top #' + m.rank + ' · ' : 'AA highlight · ') + wk + ' · ' + price;
+  return (m.rank != null ? 'OR 新上架第 ' + m.rank + ' · ' : 'AA highlight · ') + wk + ' · ' + price;
 };
 
 // unbench 行：第 1 列 '—'、第 2 列模型名 + 徽标 + 副行说明，其余列全 '—'
@@ -115,13 +117,13 @@ export const renderBenchRows = (cfg) => {
       if (un.anchorMissing === 'skip') continue;
       row.title = aaHl
         ? `AA 高效模型「${s.short_name}」（Intelligence Index ${s.aa_index} · ${priceText(s)} · ${s.aa_time ?? '—'} min/任务），${un.boardName} 暂缺（${un.anchorNote}）`
-        : `OR 周用量 ${fmtWeekly(s.weekly_tokens)}（第 ${s.rank} 名），AA 已 highlight 但 ${un.boardName} 暂缺（推测锚点 ${s.predecessor.key} 不在榜中）`;
+        : `OR 新上架（第 ${s.rank} 位·${fmtFresh(s.fresh_days)}），AA 已 highlight 但 ${un.boardName} 暂缺（推测锚点 ${s.predecessor.key} 不在榜中）`;
       out.push(row);
       continue;
     }
     row.title = aaHl
       ? `AA 高效模型「${s.short_name}」（Intelligence Index ${s.aa_index} · ${priceText(s)} · ${s.aa_time ?? '—'} min/任务），${un.boardName} 暂缺；上一代疑似「${s.predecessor.key}」`
-      : `OR 周用量 ${fmtWeekly(s.weekly_tokens)}（第 ${s.rank} 名），尚未上 ${un.boardName}；推测为${un.prevWord}「${s.predecessor.key}」的后续`;
+      : `OR 新上架（第 ${s.rank} 位·${fmtFresh(s.fresh_days)}），尚未上 ${un.boardName}；推测为${un.prevWord}「${s.predecessor.key}」的后续`;
     out.splice(out.indexOf(anchor), 0, row);
   }
   // 2) 纯免费型：按 OR 排名顺序（高位先）插到最顶部
@@ -129,7 +131,7 @@ export const renderBenchRows = (cfg) => {
     out.unshift({
       cls: 'unbench-free',
       url: tmUrl(f),
-      title: `OR Top ${f.rank} 免费模型（${fmtWeekly(f.weekly_tokens)}/周），${un.freeTail}`,
+      title: `OR 新上架第 ${f.rank} 位免费模型（${fmtFresh(f.fresh_days)}），${un.freeTail}`,
       html: tmCells({ ...f, subLine: (un.subLine ?? tmSubLine)(f) }, un.numCols),
     });
   }

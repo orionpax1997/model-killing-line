@@ -73,7 +73,7 @@ if (PICKED.length && !shownBoards.length) {
   console.error(`没有匹配的榜：${PICKED.join(' ')} — 可用: ${boards.map((b) => b.feed.id).join(' ')}`);
   process.exit(1);
 }
-// OR Top Weekly / 缺口段是**跨榜**的：指定了榜就默认不打（否则单写一榜解读时
+// OR 候选池 / 缺口段是**跨榜**的：指定了榜就默认不打（否则单写一榜解读时
 // 会平白多读 30 行流量表），要就显式 --or。--no-or 可显式关掉（全量模式下也用）。
 const SHOW_OR = hasFlag('--no-or') ? false : (hasFlag('--or') || !PICKED.length);
 const COMPACT = hasFlag('--compact');
@@ -88,6 +88,10 @@ const metaOf = (feed, raw) => {
 };
 
 const pad = (s, n) => String(s).padEnd(n);
+
+/** 「上架多久」的人话写法（OR 候选池用；公开 API 没有周用量，改用 created 距今）。
+ *  与 lib/table.mjs 的 fmtFresh 同口径——改一处记得改另一处。 */
+const freshText = (d) => d == null ? '上架未知' : d <= 1 ? '刚上架' : d < 30 ? `${d} 天前上架` : `${Math.round(d / 30)} 个月前上架`;
 
 /** 行 → 一行文本（口径问 feed 的 summaryOf）。rankOf 可选，传了就在榜名后带 #名次。
  *  compact 时不逐行重复 URL（同一模型在前沿/效率/区里出现 3 次，URL 写 3 次是纯浪费）。 */
@@ -416,7 +420,7 @@ for (const b of _dumpBoards) {
     const placed = new Set(labelInfo.placed ?? []);
     const unlabeled = (labelInfo.frontier ?? []).filter((n) => !placed.has(n));
     if (unlabeled.length) {
-      push(`   ⚠️ 图上未标注（气泡位不够，只有圆点没文字；解读提及就注明“图上未标注”或换一个已标注的点）: ${unlabeled.join(', ')}`);
+      push(`   ⚠️ 图上未标注（气泡位不够，只有圆点没文字；仅提醒排版，别把这条写进解读）: ${unlabeled.join(', ')}`);
     }
   }
   push(`⚡ 高效 (${fastRows.length}):` + (fastRows.length ? '' : ' (none)'));
@@ -460,12 +464,8 @@ for (const b of _dumpBoards) {
       return t.join(' + ');
     };
 
-    // 图上未标注（气泡位不够 → 只有圆点没文字）的前沿点：**只作为提示**，告诉解读“提到它要注明
-    // 图上未标注”。它曾经被当成选型依据（能力档先挑已标注的点），那是错的——
-    // 气泡放不下是排版问题，不该把高分模型降级。
-    const frontNames = new Set(labelInfo?.frontier ?? []);
-    const placedNames = new Set(labelInfo?.placed ?? []);
-    const isUnlabeled = (r) => !!r && !!labelInfo && frontNames.has(r.model) && !placedNames.has(r.model);
+    // 图上没放下气泡（只有圆点）**不在这里标**：那是排版信息，标在候选行里就会被抄进解读。
+    // 整榜只在 🔪 前沿清单后给一行提示（见上方 labelInfo），提醒「别默认图上有名字」。
 
     // 三档候选只能取**图上真有的点**（feed.compute 的 plotted）。表的行比图上多：
     // AA 有「Index ≤ 20（图的 Y 轴下界）」和「成本未公布」的行——它们有分、有名字，
@@ -493,15 +493,14 @@ for (const b of _dumpBoards) {
           : rk === timed.length ? `Time/Task 最慢（共 ${timed.length}）`
             : `Time/Task 第 ${rk}/${timed.length} 快`);
       }
-      if (isUnlabeled(r)) f.push('⚠️图上未标注（只有圆点没文字）');
       return f;
     };
 
     const d = (r) => (r
       ? `${r.model} · ${[feed.summaryOf ? feed.summaryOf(r).x : '', feed.summaryOf ? feed.summaryOf(r).y : '', feed.summaryOf ? feed.summaryOf(r).eff : ''].filter(Boolean).join(' · ')}  [${tagsOf(r) || '无徽标'}]`
       : '(无)');
-    // 行尾：说明 → 图上未标注标记 → 链接（链接放最后，免得跟括号里的说明黏在一起）
-    const L = (r, note) => `${d(r)}${note ? `（${note}）` : ''}${isUnlabeled(r) ? '  ⚠️图上未标注' : ''}  ${r ? (links[feed.uid(r)] ?? '') : ''}`;
+    // 行尾：说明 → 链接（链接放最后，免得跟括号里的说明黏在一起）
+    const L = (r, note) => `${d(r)}${note ? `（${note}）` : ''}  ${r ? (links[feed.uid(r)] ?? '') : ''}`;
     // 候选行：判据标签跟在徽标后面
     const C = (r) => `${d(r)}  ${flagsOf(r).map((x) => `· ${x}`).join('  ')}  ${r ? (links[feed.uid(r)] ?? '') : ''}`;
 
@@ -556,9 +555,8 @@ for (const b of _dumpBoards) {
     push('  ⭐ 默认档位（脚本给的默认；解读可直接抄，换人要说明理由）:');
     push(`    成本优先 → ${L(costPick, cheapestZone ? '区内最便宜' : '前沿绝对最低价（区内没有点）')}`);
     push(`    效率优先 → ${L(effPick, 'Time per Task 最短')}`);
-    // 能力优先不看气泡：未标注只是要解读里注明“图上未标注”，不是不推荐的理由。
-    push(`    能力优先 → ${L(capPick, 'Index 最高')}`
-      + (isUnlabeled(capPick) ? '  （该点图上只有圆点、无文字气泡：画布角落位置不够，属排版限制；表里可查）' : ''));
+    // 能力优先不看气泡：未标注只是排版信息，既不降级、也不往解读里写。
+    push(`    能力优先 → ${L(capPick, 'Index 最高')}`);
 
     // 撞车：同一台机器占了两档 → 解读要点明（否则读者以为"三档 = 三个模型"）
     const pickRows = [['成本优先', costPick], ['效率优先', effPick], ['能力优先', capPick]].filter(([, r]) => r);
@@ -752,13 +750,15 @@ if (SHOW_OR && !RANK_ASK.length && existsSync(orPath)) {
   const orUrl = (r) => `https://openrouter.ai/${String(r.permaslug ?? '').replace(/-\d{8}$/, '')}`;
   const usd4 = (v) => `$${(+v).toFixed(4).replace(/0+$/, '').replace(/\.$/, '.0')}`;
   push();
-  push('──── OpenRouter Top Weekly（候选池）────');
+  // 标题别说「Top Weekly」：那个口径（前端接口的周用量排名）已因 ToS 停用，
+  // 现在按公开 API 的 created 排序 = 「新上架」。写错标题会让解读继续引用不存在的维度。
+  push('──── OpenRouter 新上架（候选池 · created 降序）────');
   const orShown = or.slice(0, OR_TOP_N);
   for (const r of orShown) {
-    push(`  #${pad(r.rank, 3)} ${pad(r.short_name, 34)} ${pad((r.weekly_tokens / 1e12).toFixed(2) + 'T/周', 12)} ${usd4(r.input_price)}/${usd4(r.output_price)}${r.is_free ? '  [免费]' : ''}  ${orUrl(r)}`);
+    push(`  #${pad(r.rank, 3)} ${pad(r.short_name, 34)} ${pad(freshText(r.fresh_days), 14)} ${usd4(r.input_price)}/${usd4(r.output_price)}${r.is_free ? '  [免费]' : ''}  ${orUrl(r)}`);
   }
   if (COMPACT) push(`  （compact 只列前 ${OR_TOP_N} 名；余 ${Math.max(0, or.length - OR_TOP_N)} 名见全量摘要或 --no-or 的 --json 版的 or 字段）`);
-  json.or = or.map((r) => ({ rank: r.rank, name: r.short_name, weekly_tokens: r.weekly_tokens, input_price: r.input_price, output_price: r.output_price, is_free: r.is_free, url: orUrl(r) }));
+  json.or = or.map((r) => ({ rank: r.rank, name: r.short_name, fresh_days: r.fresh_days, input_price: r.input_price, output_price: r.output_price, is_free: r.is_free, url: orUrl(r) }));
 }
 
 // ---- 缺口（谁在被用但还没上某张榜）----
@@ -767,13 +767,16 @@ if (SHOW_OR && !RANK_ASK.length && existsSync(tmPath)) {
   const tm = JSON.parse(readFileSync(tmPath, 'utf8'));
   push();
   push('──── 缺口（用了但还没上某张榜）────');
-  for (const x of tm.successors ?? []) push(`  🆕 ${x.name}（OR #${x.rank} · ${(x.weekly_tokens / 1e12).toFixed(2)}T/周）→ ${x.predecessor.board} 缺，锚点 ${x.predecessor.key}`);
-  for (const x of tm.free ?? []) push(`  🆓 ${x.name}（OR #${x.rank} · ${(x.weekly_tokens / 1e12).toFixed(2)}T/周）`);
+  // rank == null 的含义是「该模型不在 OR 候选池 top N 里」，不是「OR 上没有它」。
+  // 旧写法会渲染成「OR 新上架 #null · 上架未知」，读的人会以为是数据缺失。
+  const orTag = (x) => x.rank == null ? '不在候选池 top20' : `OR 新上架 #${x.rank} · ${freshText(x.fresh_days)}`;
+  for (const x of tm.successors ?? []) push(`  🆕 ${x.name}（${orTag(x)}）→ ${x.predecessor.board} 缺，锚点 ${x.predecessor.key}`);
+  for (const x of tm.free ?? []) push(`  🆓 ${x.name}（${orTag(x)}）`);
   // skipped 的语义：**已经上了别的榜**，只是「缺的那张榜上找不到可用锚点」，所以不画成 unbench 行。
   // 以前只写 "no pred, not free"，读起来像"哪张榜都没上"——实际这些模型往往只缺 science。
   for (const x of tm.skipped ?? []) {
     const where = (x.stillOn ?? []).join('/');
-    push(`  ⚠️ 不画 unbench 行: ${x.name}（OR #${x.rank} · ${(x.weekly_tokens / 1e12).toFixed(2)}T/周）`
+    push(`  ⚠️ 不画 unbench 行: ${x.name}（${orTag(x)}）`
       + `——${where ? `已上 ${where}` : '已上别的榜'}，所缺的榜上没有可当锚点的上一代` + (x.missingOn?.length ? `（缺 ${x.missingOn.join('/')}）` : ''));
   }
   json.topMissing = tm;

@@ -10,8 +10,8 @@
   --focus: #087455;
   --masthead: #102c24;
   --signal: #d9ed9c;
-  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
-  --serif: "Songti SC", "Noto Serif CJK SC", SimSun, serif;
+  --mono: __FONT_MONO__;
+  --serif: __FONT_SERIF__;
   --content-max: 986px;
   --page-edge: 24px;
   --rail-width: 148px;
@@ -19,7 +19,9 @@
   --center-gutter: calc((100% - var(--content-max)) / 2);
   --content-start: max(var(--center-gutter), var(--page-edge) + var(--rail-width) + var(--rail-gap));
   --content-end: max(var(--center-gutter), var(--page-edge));
-  font-family: system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  /* 字体表唯一真源：scripts/lib/fonts.mjs（build.mjs 把 __FONT_*__ 占位符换成实际栈）。
+     本文件里**不要**再写字面量字体名——要改字体只改 fonts.mjs。 */
+  font-family: __FONT_SANS__;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -53,8 +55,14 @@ button { cursor: pointer; }
 .tab:hover { background: var(--accent-soft); color: var(--ink); }
 .tab[aria-selected="true"] { border-inline-start-color: var(--accent); background: #dfe8dc; color: var(--accent); font-weight: 750; }
 .tab:focus-visible { outline-offset: -2px; }
-.insights-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; margin-top: 9px; padding: 0 12px; border-top: 1px solid var(--line); color: var(--accent); font: 750 15px var(--serif); text-decoration: none; }
-.insights-link:hover { text-decoration: underline; }
+/* 文字与箭头贴在一起：早先用 justify-content:space-between 把箭头推到侧栏最右，
+   中间那截空白 hover 时被下划线劈成两段（文字下一条、箭头下一条），看着像断线。 */
+.insights-link { display: flex; align-items: center; justify-content: flex-start; gap: 4px; min-height: 40px; margin-top: 9px; padding: 0 12px; border-top: 1px solid var(--line); color: var(--accent); font: 750 15px var(--serif); text-decoration: none; }
+/* 下划线只画在文字上（箭头是独立的 span，不跟着带下划线） */
+.insights-label { text-decoration: none; }
+.insights-link:hover .insights-label, .insights-link:focus-visible .insights-label { text-decoration: underline; text-underline-offset: .18em; }
+.insights-arrow { transition: transform .15s ease; }
+.insights-link:hover .insights-arrow { transform: translateY(2px); }
 .board-picker select { width: 100%; min-height: 38px; padding-inline: 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); color: var(--ink); font: 600 14px/1.35 system-ui, sans-serif; }
 .benchmarks { border: 1px solid var(--line); border-radius: 7px; background: var(--surface); scroll-margin-top: 16px; }
 .board figure { border-radius: 7px 7px 0 0; }
@@ -67,6 +75,7 @@ button { cursor: pointer; }
 /* Inline charts and their hover cards */
 .chart-scroll, .table-scroll { overflow-x: auto; scrollbar-color: #a9bfb1 transparent; }
 .chart-scroll > svg { display: block; width: 100%; max-width: max(680px, calc((100svh - 84px) * 1.58)); height: auto; margin-inline: auto; background: var(--surface) !important; color: var(--ink); font-family: inherit !important; }
+/* 图内文字跟随页面正文字体（SVG 自带的 font-family 由 fonts.mjs 注入，两份同源） */
 .chart-scroll:focus-visible { outline-offset: -2px; }
 .chart-scroll svg line[stroke="#ececec"] { stroke: #e2e8de; }
 .chart-scroll svg line[stroke="#444"] { stroke: #9aac9d; }
@@ -159,9 +168,12 @@ ul.obs { margin: 0; padding: 0; list-style: none; }
 .obs > li { padding-block: 14px; }
 .obs > li:first-child { padding: 15px 18px; margin-bottom: 5px; border: 1px solid #cddac7; border-radius: 8px; background: #e7eee0; }
 .obs > li:first-child + li { border-top: 0; }
-.obs > li:first-child p + p { margin-top: 5px; }
+/* 首条里每档一段（<p>）：段间留白，别挤成一大坨 */
+.obs > li:first-child p { margin-top: 9px; }
+.obs > li:first-child p:first-of-type { margin-top: 2px; }
 .obs > li + li { border-top: 1px solid var(--line); }
-.obs > li > b:first-child { display: block; margin-bottom: 4px; color: var(--accent); font: 750 17px/1.5 var(--serif); }
+/* 小标题：<strong> 与 <b> 都当块级标题（解读两种都写过，只认 b 会让标题混在正文里） */
+.obs > li > b:first-child, .obs > li > strong:first-child { display: block; margin-bottom: 4px; color: var(--accent); font: 750 17px/1.5 var(--serif); }
 .obs a { font-weight: 600; }
 .stale, .obs-empty, .obs-stale { padding: 8px 12px; border-left: 2px solid #c29a45; background: #fff8e8; color: #744506; font-size: 13px; line-height: 1.7; }
 .stale { margin-top: 8px; }
@@ -169,10 +181,12 @@ ul.obs { margin: 0; padding: 0; list-style: none; }
 .obs-empty code, .obs-stale code { overflow-wrap: anywhere; }
 .obs-note { color: var(--muted); margin-bottom: 9px; }
 .site-footer { border-top: 1px solid var(--line); background: #e5e9df; }
-.footer-inner { display: flex; justify-content: space-between; align-items: start; gap: 14px 28px; flex-wrap: wrap; padding-block: 20px 24px; }
-.footer-inner h2 { margin-bottom: 6px; font: 750 15px var(--serif); }
-.footer-inner p { margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.7; }
-.back-top { font-size: 13px; white-space: nowrap; }
+/* 页脚只有一行免责声明。许可不在这里展示：
+   Apache-2.0 / CC BY-SA 4.0 在仓库里有 LICENSE 文件即生效，不是页面装饰。
+   页面写许可只是方便读者知道转发条件，属提示而非法律必需，故不占版面。 */
+.footer-inner { padding-block: 13px 14px; }
+.footer-note { color: var(--muted); font-size: 12px; line-height: 1.7; }
+.footer-note a { margin-left: 6px; white-space: nowrap; }
 
 @media (max-width: 760px) {
   :root { --content-start: 12px; --content-end: 12px; }

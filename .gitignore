@@ -1,0 +1,4 @@
+# local-only tooling (publish script, cron notify, per-machine state)
+scripts-local/
+.agents/cron/
+.tmp/

@@ -1,18 +1,53 @@
-// feeds/openrouter.mjs — OpenRouter Top Weekly 流量（无图表源）
+// feeds/openrouter.mjs — OpenRouter 候选池（无图表源）
 //
 // 这个源不画图、也不进 index.html 的 tab：它只产出 or-data.json —— 也就是 join.mjs 的
 // **候选池**（`pool: true`）。谁"用了但还没上某张榜"是源之间的关系，判断逻辑在 join.mjs；
-// 本文件只负责"池子里有哪些模型、各自多少钱多少用量"。
+// 本文件只负责"池子里有哪些模型、各自多少钱、多新"。
 //
-// 为什么不解析 SSR HTML：OpenRouter 的 /models 页面是 Next.js 客户端渲染，SSR HTML 里只有
-//   "load more" 骨架和一堆 favicon。真正的数据走 /api/frontend/v1/models/find?order=top-weekly，
-//   response 已经按"近 7 天处理 token 数"服务端排好序，top 30 一把抓下来；
-//   analytics 块按 model_permaslug 给出每天的 prompt/completion tokens，累加即页面显示的
-//   "周 tokens"（页面数字 ≈ analytics 总和，差一天的忽略不计——OpenRouter 自己也只展示这个数字）。
+// ============================================================================
+// ⚠️ 数据源历史（改回前端接口前请先读完，这关系到合规不是技术偏好）
+//
+// 旧版走的是 `https://openrouter.ai/api/frontend/v1/models/find?order=top-weekly`，
+// 那是个**内部前端接口**，而且为了让它返回数据，代码把 UA 伪装成 Chrome、伪造了
+// `origin` / `referer` 请求头。OpenRouter 的 ToS 明确禁止：
+//
+//   "develop, support or use software, devices, scripts, robots or any other means
+//    or processes (such as crawlers, browser plugins, add-ons or any other automated
+//    technology) to scrape or copy any information on the Site or the Services;
+//    bypass any technical measures implemented by OpenRouter that are designed to
+//    prevent scraping"
+//
+// 伪装 UA + 伪造 origin 踩的正是「bypass technical measures」。所以已改成**公开文档化接口**
+// `/api/v1/models`（llms.txt 里明确列出的端点），UA 保持诚实标识，不带任何伪造头。
+//
+// 代价：公开接口**没有周用量字段**（top-weekly 的 `analytics` 只在前端接口里有，
+// 无公开等价端点——`/api/v1/rankings`、`/api/v1/models/top` 均 404）。
+// 于是「OR 周用量排名」这一维度取消了，改用公开字段能支撑的语义：
+//
+//   旧：这个模型在 OR 上周被用得最多（用量大 → 值得关注）
+//   新：这个模型在 OR 上**刚上架、榜单还没测**（created 新 → 值得关注）
+//
+// 两者都是「候选池 = 值得补测的模型」，但新版语义更贴合页面原本的用途：
+// unbench 行要回答的是「用了但还没上某张榜」，而不是「谁用得最多」。
+// ============================================================================
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { getText } from '../lib/net-fetch.mjs';
 
+/** OpenRouter 公开 API（llms.txt 文档化的端点，非内部接口） */
+const MODELS_API = 'https://openrouter.ai/api/v1/models';
+
+/**
+ * 请求头：只发诚实标识 + Accept。
+ * **不要**加 origin / referer / 伪装 UA —— 那就是旧版被合规否决的原因。
+ */
+const HONEST_HEADERS = {
+  'user-agent': 'Mozilla/5.0 (compatible; model-killing-line/1.0; +https://github.com/orionpax1997/model-killing-line)',
+  accept: 'application/json',
+};
+
+/** created 距今多少天内算「新上架」（候选池按此排序取前 N） */
+const FRESH_DAYS = 180;
 
 // 无图表源：只抓数据。top 参数来自 `node scripts/fetch.mjs openrouter --top N`。
 export default {
@@ -32,7 +67,8 @@ export default {
       provider: r.provider_display ?? r.provider,
       slug: r.slug,
       or_key: r.slug,          // OR 自己的 slug（详情页路径）= 同一模型的规范键
-      weekly_tokens: r.weekly_tokens,
+      created_at: r.created_at,
+      fresh_days: r.fresh_days,
       input_price: r.input_price,
       output_price: r.output_price,
       context_length: r.context_length,
@@ -45,72 +81,62 @@ export default {
 async function fetchOpenRouter({ DIR, OUT, log, top }) {
   const topArg = top == null ? 30 : +top;
 
-  const URL = 'https://openrouter.ai/api/frontend/v1/models/find?order=top-weekly&input_modalities=text';
+  const body = JSON.parse(await getText(MODELS_API, HONEST_HEADERS));
+  const models = body?.data ?? [];
+  if (models.length === 0) throw new Error('no models in /api/v1/models response — payload shape changed');
 
-  // 走带代理感知的 GET（net-fetch.mjs）：直连不通的环境会自动读 http(s)_proxy 环境变量。
-  // 别用内置 fetch——它不读代理环境变量，直连会超时。
-  const body = JSON.parse(await getText(URL, {
-    'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-    accept: 'application/json',
-    origin: 'https://openrouter.ai',
-    referer: 'https://openrouter.ai/models?input_modalities=text&order=top-weekly',
-  }));
-  const models = body?.data?.models ?? [];
-  const analytics = body?.data?.analytics ?? {};
-  if (models.length === 0) throw new Error('no models in /find response — payload shape changed');
-
-  // 累加 analytics → 周 token 总数（页面也是这么算的）
-  const weeklyByPermaslug = new Map();
-  for (const a of Object.values(analytics)) {
-    const key = a.model_permaslug;
-    weeklyByPermaslug.set(key, (weeklyByPermaslug.get(key) ?? 0) + (a.total_prompt_tokens ?? 0) + (a.total_completion_tokens ?? 0));
-  }
-
-  const out = [];
-  for (let i = 0; i < Math.min(topArg, models.length); i++) {
-    const m = models[i];
-    if (!(m.input_modalities ?? []).includes('text')) continue;
-    const pricing = m.endpoint?.pricing ?? {};
+  const nowSec = Date.now() / 1000;
+  const rows = [];
+  for (const m of models) {
+    if (!(m.architecture?.input_modalities ?? []).includes('text')) continue;
+    const pricing = m.pricing ?? {};
     const promptPerToken = parseFloat(pricing.prompt ?? '0');
     const completionPerToken = parseFloat(pricing.completion ?? '0');
-    const permaslug = m.permaslug ?? m.slug;
-    out.push({
-      rank: i + 1,
+    // -1 是 OR 用来表示「按次/动态定价」的哨兵值，不是真价格
+    const priceOk = (v) => Number.isFinite(v) && v >= 0;
+    const createdAt = m.created ?? null;
+    const freshDays = createdAt ? Math.floor((nowSec - createdAt) / 86400) : null;
+    rows.push({
       name: m.name,
-      short_name: m.short_name,
-      provider: m.author,
-      provider_display: m.author_display_name,
-      slug: m.slug.split('/')[1], // 去掉 org 前缀，留模型 slug 给归一化用
-      permaslug,
-      input_price: promptPerToken * 1e6,    // USD per 1M tokens
-      output_price: completionPerToken * 1e6,
+      short_name: m.name?.includes(': ') ? m.name.split(': ').slice(1).join(': ') : m.name,
+      provider: m.id?.split('/')[0],
+      provider_display: m.id?.split('/')[0],
+      // 去掉 org 前缀留模型 slug 给归一化用；`flint-latest:free` 的 `:free` 是变体后缀不是 slug 本身，
+      // 剥掉它——否则 lib/table.mjs 的 tmUrl 会再追加一次变成 `...:free:free`（软 404）。
+      slug: (m.id.split('/')[1] ?? m.id).replace(/:free$/, ''),
+      permaslug: m.canonical_slug ?? m.id,
+      input_price: priceOk(promptPerToken) ? promptPerToken * 1e6 : null,      // USD per 1M tokens
+      output_price: priceOk(completionPerToken) ? completionPerToken * 1e6 : null,
       context_length: m.context_length ?? 0,
-      is_free: m.endpoint?.is_free ?? (promptPerToken === 0 && completionPerToken === 0),
-      weekly_tokens: weeklyByPermaslug.get(permaslug) ?? 0,
-      created_at: m.created_at ?? null,
+      is_free: promptPerToken === 0 && completionPerToken === 0,
+      created_at: createdAt,
+      fresh_days: freshDays,
     });
-    if (out.length >= topArg) break;
   }
 
+  // 排序口径：**新上架优先**（created 降序）。
+  // 旧版按周用量排序；改为新上架是因为公开 API 没有用量字段（见文件头注释）。
+  // 没 created 的排最后（用 Infinity 让它们沉底），不因为字段缺失就丢掉这一行。
+  rows.sort((a, b) => (a.fresh_days ?? Infinity) - (b.fresh_days ?? Infinity));
+
+  const out = rows.slice(0, topArg).map((r, i) => ({ rank: i + 1, ...r }));
+
   writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
-  log(`source: ${URL}  parsed: ${models.length}  kept(text): ${out.length}  → ${OUT}`);
-  log('top3:', out.slice(0, 3).map((r) => `#${r.rank} ${r.short_name} ($${r.input_price}/$${r.output_price}, ctx=${r.context_length}, is_free=${r.is_free})`).join(' | '));
+  log(`source: ${MODELS_API}  parsed: ${models.length}  kept(text): ${out.length}  → ${OUT}`);
+  log('排序口径: created 降序（新上架优先）——公开 API 无周用量字段，旧 top-weekly 口径已停用');
+  log('top3:', out.slice(0, 3).map((r) => `#${r.rank} ${r.short_name} ($${r.input_price}/$${r.output_price}, ctx=${r.context_length}, ${r.fresh_days}天前)`).join(' | '));
 
   // ---- OR 完整模型 id 清单 → or-ids.json ----
   // 用途：lib/openrouter.mjs 用它判断「这个 org/slug 在 OR 上真的存在吗」。
   // 不存在就退回搜索页——AA 上新模型一上榜，手写的 slug 映射必然漏，拼出来的详情页是软 404。
-  // 拉失败不影响本源的榜单数据（只是链接不做存在性校验）。
+  // 同一份响应里就有，不必再发一次请求（旧版为此多打了一次 /api/v1/models）。
   try {
-    const idsBody = JSON.parse(await getText('https://openrouter.ai/api/v1/models', {
-      'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-      accept: 'application/json',
-    }));
-    const ids = (idsBody?.data ?? []).map((m) => m.id).filter(Boolean);
+    const ids = models.map((m) => m.id).filter(Boolean);
     if (ids.length) {
       writeFileSync(path.join(DIR, 'or-ids.json'), JSON.stringify({ generated: new Date().toISOString().slice(0, 10), ids }, null, 0) + '\n');
       log(`OR 模型 id 清单: ${ids.length} 个 → or-ids.json（详情页链接存在性校验用）`);
     }
   } catch (e) {
-    log(`⚠️ OR 模型 id 清单拉取失败（详情页链接不做存在性校验）: ${e.message}`);
+    log(`⚠️ OR 模型 id 清单写入失败（详情页链接不做存在性校验）: ${e.message}`);
   }
 }

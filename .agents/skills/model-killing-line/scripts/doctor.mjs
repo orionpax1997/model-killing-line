@@ -16,10 +16,14 @@
 //      都是正常的过滤结果，肉眼分辨不出是过滤还是改版。
 //
 // 退出码：有硬错误（feed 用全局 fetch）→ 1；只有告警 → 0。
-import { readFileSync, existsSync, writeFileSync } from 'node:fs';
+import { readFileSync, existsSync, writeFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { argv, outputDir, getText, runCmd } from './lib/net-fetch.mjs';
-import { FEEDS } from './feeds/index.mjs';
+import { DEFAULT_FEEDS } from './feeds/index.mjs';
+// doctor 默认只查默认集：订阅两榜（plans/go）默认不调，不应为它们缺数据报硬错误；
+// 显式传 plans/go 时走 fetch/render 单命令，不经 doctor。
+import { FONT_TOKENS } from './lib/fonts.mjs';
+import { AUTHOR } from './lib/credit.mjs';
 
 const DIR = outputDir();
 // --snap -  = 快照放在产物目录里（all.mjs 默认这么用，这样 --dir / MKL_DIR 换了目录快照跟着走）
@@ -36,7 +40,7 @@ const ok = [];
 
 // ---- 1. 代码自查：feed 里不许出现裸 fetch( ----
 // 只扫 feeds/（引擎里 lib/net-fetch.mjs 自己实现协议，不受此限）
-for (const feed of FEEDS) {
+for (const feed of DEFAULT_FEEDS) {
   const p = path.join(HERE, 'feeds', `${feed.id}.mjs`);
   if (!existsSync(p)) continue;
   const src = readFileSync(p, 'utf8');
@@ -58,9 +62,115 @@ for (const feed of FEEDS) {
 }
 if (!problems.length) ok.push('代码自查：没有 feed 使用全局 fetch（全部走 lib/net-fetch.mjs）');
 
+// ---- 1b. 字体表自查：字体栈只能写在 lib/fonts.mjs ----
+// 字体栈散写过一次（page.css 的 :root + chart-common 的 SVG 内联 style），结果图里图外
+// 中文来自不同字体、且谁也不知道本机到底用了哪个。现在统一走 fonts.mjs，这里只查"又写回去了"。
+const FONT_FILES = ['page.css', 'page.js'];
+const FONT_SUBDIR = ['lib', 'feeds'];
+// 已知的通用族名单独出现不算字面量栈；只有「带引号的具体字体名」或「≥3 个逗号分量的 font-family:」才告警
+const fontLiteralRe = /font-family\s*:\s*([^;}"']{12,})/g;
+for (const rel of FONT_FILES) {
+  const p = path.join(HERE, rel);
+  if (!existsSync(p)) continue;
+  const src = readFileSync(p, 'utf8');
+  for (const m of src.matchAll(fontLiteralRe)) {
+    // 允许：var(--mono) / var(--serif) / inherit / 占位符 __FONT_*__
+    if (/^(?:var\(|inherit|__FONT_)/.test(m[1].trim())) continue;
+    warns.push(`${rel}: 出现字面量字体栈「${m[1].trim().slice(0, 48)}…」—— 字体表唯一真源是 lib/fonts.mjs，改用 var(--sans/--serif/--mono)`);
+  }
+}
+for (const dir of FONT_SUBDIR) {
+  for (const f of readdirSync(path.join(HERE, dir))) {
+    if (!f.endsWith('.mjs')) continue;
+    if (dir === 'lib' && f === 'fonts.mjs') continue;   // 真源自己可以写
+    const src = readFileSync(path.join(HERE, dir, f), 'utf8');
+    for (const m of src.matchAll(fontLiteralRe)) {
+      if (/^(?:var\(|inherit|__FONT_|\$\{)/.test(m[1].trim())) continue;
+      if (/\$\{FONT_/.test(m[1])) continue;             // 模板里引用字体表常量：合法
+      warns.push(`${dir}/${f}: 字面量字体栈「${m[1].trim().slice(0, 48)}…」—— 改用 lib/fonts.mjs 的 FONT_SANS / FONT_SERIF / FONT_MONO`);
+    }
+  }
+}
+if (!warns.some((w) => w.includes('字面量字体栈'))) {
+  const n = Object.keys(FONT_TOKENS).length;
+  ok.push(`字体表：${n} 组栈只在 lib/fonts.mjs 维护（无散落的字面量声明）`);
+}
+
+// ---- 1b2. 抓取合规自查：不许伪装浏览器 / 伪造来源头 / 打内部前端接口 ----
+// 起因：feeds/openrouter.mjs 曾为拿周用量去打 OpenRouter 的内部前端接口，
+// 并伪装成 Chrome、伪造 origin/referer。其 ToS 明令禁止 crawler + bypass technical measures。
+// 这类写法没有运行时报错，只能靠静态自查守住——改数据源时最容易顺手抄回来。
+const CRAWL_SCAN = [];
+for (const rel of ['join.mjs', 'fetch.mjs', 'all.mjs']) {
+  if (existsSync(path.join(HERE, rel))) CRAWL_SCAN.push([rel, readFileSync(path.join(HERE, rel), 'utf8')]);
+}
+for (const dir of ['lib', 'feeds']) {
+  for (const f of readdirSync(path.join(HERE, dir))) {
+    if (f.endsWith('.mjs')) CRAWL_SCAN.push([`${dir}/${f}`, readFileSync(path.join(HERE, dir, f), 'utf8')]);
+  }
+}
+// 去掉注释再查：解释历史的注释里会提到旧路径 / 旧 UA，那是文档不是代码。
+// （feeds/openrouter.mjs 头注释整段在讲为什么不能用 /api/frontend/，不能因此告警）
+const stripComments = (src) => src
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .split('\n')
+  .filter((l) => !/^\s*\/\//.test(l))
+  .join('\n');
+const crawlBad = [];
+for (const [label, raw] of CRAWL_SCAN) {
+  const src = stripComments(raw);
+  // 1) 伪装成真实浏览器的 UA（Chrome/Safari/Firefox 版本号出现在 user-agent 行里）
+  if (/user-agent['"]\s*:\s*['"][^'"]*(?:Chrome\/\d+|Safari\/\d+|Firefox\/\d+|Edg\/\d+)/i.test(src)) {
+    crawlBad.push(`${label}: 伪装浏览器 UA —— 改成 model-killing-line/1.0 诚实标识`);
+  }
+  // 2) 伪造来源头（只为骗过服务端来源校验）
+  if (/\borigin\s*:\s*['"]https?:\/\//.test(src) || /\breferer\s*:\s*['"]https?:\/\//i.test(src)) {
+    crawlBad.push(`${label}: 伪造 origin/referer 请求头 —— 属 ToS 禁止的 bypass technical measures`);
+  }
+  // 3) 内部前端接口（/api/frontend/...）不是公开文档化端点
+  if (/\/api\/frontend\//.test(src)) {
+    crawlBad.push(`${label}: 调用内部前端接口 /api/frontend/ —— 改用公开文档化端点（见 SOURCES.md 合规表）`);
+  }
+}
+if (crawlBad.length) {
+  for (const b of crawlBad) warns.push(`抓取合规：${b}`);
+} else {
+  ok.push('抓取合规：无伪装 UA / 伪造来源头 / 内部前端接口调用（全部走公开端点 + 诚实 UA）');
+}
+
+// ---- 1c. 署名自查：作者名只能写在 lib/credit.mjs ----
+// 署名出现在页脚 + <meta author> + OG 卡片。统一走 credit.mjs，这里只查「又写死回去了」：
+// 别处再出现作者名字面量（而不是引 AUTHOR 常量）就会在改署名时漏掉某一处。
+const CREDIT_SCAN = ['build.mjs', 'render.mjs', 'summary.mjs', 'page.js', 'page.css'];
+// 除了「当前作者名」，还要查「曾经用过的署名」——改署名时最容易漏掉某个硬编码的旧名字。
+// 新名字加进 AUTHOR 常量即可；旧名字留在这里做墓碑，防止被改回去。
+const CREDIT_STALE = ['OrionPax', 'orionpax1997 著'];
+const creditHits = [];
+const creditStale = [];
+const scanCredit = (label, src) => {
+  if (src.includes(AUTHOR)) creditHits.push(label);
+  for (const old of CREDIT_STALE) if (src.includes(old)) creditStale.push(`${label}（旧署名 ${old}）`);
+};
+for (const rel of CREDIT_SCAN) {
+  const p = path.join(HERE, rel);
+  if (existsSync(p)) scanCredit(rel, readFileSync(p, 'utf8'));
+}
+for (const dir of ['lib', 'feeds']) {
+  for (const f of readdirSync(path.join(HERE, dir))) {
+    if (!f.endsWith('.mjs') || f === 'credit.mjs') continue;   // 真源自己可以写
+    scanCredit(`${dir}/${f}`, readFileSync(path.join(HERE, dir, f), 'utf8'));
+  }
+}
+if (creditStale.length) warns.push(`发现旧署名残留：${creditStale.join('、')} —— 统一改成 lib/credit.mjs 的 AUTHOR`);
+if (creditHits.length) {
+  warns.push(`署名「${AUTHOR}」被写死在 ${creditHits.join('、')} —— 唯一真源是 lib/credit.mjs 的 AUTHOR，改用常量`);
+} else {
+  ok.push(`署名：作者名只在 lib/credit.mjs 维护（页脚 / meta 共用一份）`);
+}
+
 // ---- 2. 网络自检：每个源的主机名通不通 ----
 const hosts = new Map();
-for (const feed of FEEDS) {
+for (const feed of DEFAULT_FEEDS) {
   for (const u of feed.sources ?? []) {
     try { hosts.set(new URL(u).hostname, (hosts.get(new URL(u).hostname) ?? []).concat(feed.id)); } catch { /* 非法 URL 忽略 */ }
   }
@@ -84,7 +194,7 @@ for (const [host, ids] of hosts) {
 const snap = existsSync(SNAP ?? '') ? JSON.parse(readFileSync(SNAP, 'utf8')) : {};
 const nextSnap = {};
 const today = new Date();
-for (const feed of FEEDS) {
+for (const feed of DEFAULT_FEEDS) {
   const dataPath = path.join(DIR, feed.files.data);
   const metaPath = feed.files.meta ? path.join(DIR, feed.files.meta) : null;
   if (!existsSync(dataPath)) {

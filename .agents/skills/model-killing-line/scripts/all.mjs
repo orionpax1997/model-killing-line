@@ -4,7 +4,7 @@
 //   默认产物目录 os.tmpdir()/model-killing-line/（--dir / MKL_DIR 可覆盖）
 //   --no-build：跳过最后的 build.mjs（只跑到 link.mjs --dump），给「新数据+旧解读」页面不落盘的机会
 //     ——这就是“跑两遍 build”的避免：第一次新数据+旧解读的页面不会分发，写好解读后用 build.mjs --obs 注入一次即可
-//   缺数据的可选榜会自动跳过，不中断（tb / plans / go 需要各自的 fetch 成功）
+//   缺数据的可选榜会自动跳过，不中断（tb 需要 fetch 成功；订阅两榜 plans/go 默认不调，显式传才跑）
 //   --log <file>：把整轮日志（父进程打印的 + 各子步骤的 stdout/stderr）落盘一份，
 //     写解读时对着它核对；不加就只在终端里滚过去。
 //   --skip-doctor：跳过开头的体检（离线、只想用已有数据重画时用）

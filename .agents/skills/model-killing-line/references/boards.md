@@ -12,6 +12,6 @@
 | CommandCode | CommandCode 官方文档 | 官方次/月（log） | 智力（AA 单源） | `feeds/plans.mjs` |
 | OpenCode Go | OpenCode Console + models API | 官方次/月（log） | 智力（AA 单源） | `feeds/go.mjs` |
 
-- 前五张 X 越低越好（代价轴）；后两张 X 越多越好（价值轴），高性价比区在右上。两张订阅榜同用 AA 智力、阈值统一（≥27 且 ≥100K 次/月）。
+- 前五张 X 越低越好（代价轴）；后两张 X 越多越好（价值轴），高性价比区在右上。代价轴五张榜的成本门槛统一 `cost < $2`，Y 阈值各榜自定（aa `Index>35`、vc `Score>60%`、tb `Score>30`、finance `Index>60%`、science `Index>50%`）；两张订阅榜同用 AA 智力、阈值统一（≥27 且 ≥100K 次/月）。
 - 金融与科研是多科合成指数：仅全分量有分才算入（比终端短）；金融为 GDP 加权 `(1.6×Securities+0.5×Tax)/2.1`，科研为等权三科均值，别混读（科研%可读三科平均，金融%不行）。订阅两榜不解析官方 Intelligence 分（系统性偏高约 11 分且更新不可靠）。
 - 显示门槛：AA `Index>20`（图 Y 下界 20）；VC `Score>50%`；Finance `Index>50%`；Science/终端/订阅榜无门槛。门槛只管显示不丢数据（`feed.display` + `lib/boards.mjs` / `render()`），与入图要求（成本为正、X 有坐标）不同：如 AA 的 Muse Wonder Full (Max) 在表里、图上没有。

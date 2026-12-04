@@ -8,6 +8,7 @@
 // 这里只放**纯函数 / 无 DOM 依赖**的绘图原语，不含任何具体榜单的知识。
 
 import { logoFileOf, logoUriOf } from './logos.mjs';
+import { FONT_SANS } from './fonts.mjs';
 
 // ---- 颜色（五个 render 脚本共用的一套语义色）----
 export const COLORS = {
@@ -251,8 +252,13 @@ export const legendSvg = (entries, { padL, y = 38 }) => {
 // ============================================================================
 
 // ---- 画布骨架 ----
+// font-family 取 fonts.mjs 的同一份栈（SVG 单独导出/嵌到别处时也能自己找字；
+// 嵌进页面时 page.css 的 `.chart-scroll > svg { font-family: inherit }` 会让它跟正文一致，
+// 两份同源，不会出现「图里一个字体、图外另一个」。）
+// ⚠️ 字体名里的双引号必须换成单引号：这里是 HTML 的 style="..." 属性，
+//    原样输出会把属性从 '"SF Pro Text"' 处截断，整张图的内联样式烂掉。
 export const svgOpen = (w, h) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" id="chart" style="font-family:-apple-system,'PingFang SC','Helvetica Neue',sans-serif;background:#ffffff">`;
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" id="chart" style="font-family:${FONT_SANS.replace(/"/g, "'")};background:#ffffff">`;
 export const svgClose = () => `</svg>`;
 
 // ---- 模型名去括号变体（"GPT-5.6 Luna (max)" → "GPT-5.6 Luna"）----
@@ -265,11 +271,11 @@ export const svgClose = () => `</svg>`;
 export const labeledLine = (placedTexts, frontierNames) => {
   const p = [...placedTexts];
   const rest = frontierNames.filter((n) => !p.includes(n));
-  // 没放下的点提示要写清楚「解读别点名」：automerge 以前把这句话只当“hover 可见”，
-  // 结果解读正文点名了一个图上没文字的点，读者在图上找不到它。
+  // 没放下的点只提示“这是排版结果”：以前这句让解读往正文写「图上未标注」，
+  // 结果是给读者塞了一条与选型无关的信息。
   return `labeled: ${p.length}/${frontierNames.length}`
     + (p.length ? `  [放下] ${p.join(', ')}` : '')
-    + (rest.length ? `  [未放下] ${rest.join(', ')}（气泡位不够，图上只有圆点、无文字；解读若要提及，注明“图上未标注”或换一个已标注的点）` : '');
+    + (rest.length ? `  [未放下] ${rest.join(', ')}（气泡位不够，图上只有圆点、无文字；**只是排版结果，别写进解读**——点名它用名字+数字即可）` : '');
 };
 
 export const baseName = (m) => m.replace(/\s*\(.*?\)\s*/g, '').trim();

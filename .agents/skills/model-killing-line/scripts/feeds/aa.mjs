@@ -4,7 +4,7 @@
 // 改这张榜的行为只改这里，engine（lib/*）不该出现 aa 的字样。
 //
 // X = Cost per Task USD（log 轴），Y = Artificial Analysis Intelligence Index，
-// 前沿 = 按 cost 升序 record-high index，左上角高性价比区（Index > 35 且 cost < $1）。
+// 前沿 = 按 cost 升序 record-high index，左上角高性价比区（Index > 35 且 cost < $2）。
 //
 // 与兄弟榜的区别：
 //   · 无 effort 字段（表格显示 creator），背景小圆点按 creator 上色；
@@ -99,8 +99,11 @@ export default {
   // 效率维 = AA 榜自带的 Time per Task（分钟，越短越快；2026-11 起 AA 的 Speed 列默认展示它，
   //   tok/s 只作为可切换列、SSR 拿不到），故取负号；缺失按 -Inf。
   effOf: (r) => (r.time_per_task == null ? -Infinity : -r.time_per_task),
-  // 高性价比区：Index > 35 且 cost < $1（阈值就在下面这个 zone 对象里，画图/表格/缺口判定共用）
-  zone: { cost: 1, value: 35, labels: ['Index', 'Cost'] },
+  // 高性价比区：Index > 35 且 cost < $2（阈值就在下面这个 zone 对象里，画图/表格/缺口判定共用）
+  //   门槛与 vc / tb / finance 统一在 $2（作者口径：全站图表的高性价比区都在 $2 内）。
+  //   ✅ 区内本轮 6 行：Muse Ember $0.14/36、Claude Haiku 5.5 $0.41/37、GPT-6.1 Terra $0.96/51、
+  //   GPT-6.2 Sol $1.01/57、Step 5 $1.48/40、Amazon Ergo $1.67/38。
+  zone: { cost: 2, value: 35, labels: ['Index', 'Cost'] },
 
   // ==== 后处理（join.mjs）：这张榜"覆盖了谁" + 它给别榜的信号 ====
   // lagRank：多榜同时缺一个模型时先补哪张（vc 1 → aa 2 → tb 3）。

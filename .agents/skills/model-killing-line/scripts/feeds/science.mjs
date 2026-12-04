@@ -74,17 +74,16 @@ export default {
     { label: 'Duration/Test', test: (r) => r.duration_sec == null, why: '不参与 Duration 排名，也不进 ⚡ 集合' },
   ],
   effOf: (r) => (r.duration_sec == null ? -Infinity : -r.duration_sec),
-  // 高性价比区：Index > 50% 且 cost < $5。
-  //   取值理由（这张榜的分数分布很陡，两条线都要比 vc / finance 抬一档）：
+  // 高性价比区：Index > 50% 且 cost < $2。
+  //   取值理由：
   //   · 50% = 「明显高于中位」那一档：28 个入图行中位数 40.3%，过 50 的只有 9 行；
   //     45% 会落进中位附近（+4.7 分，看不出"值得挑"）。
-  //   · $5 = 「不买 $8 俱乐部的账」：前 9 名里 6 行在 $8 以上（Claude Fable 5.2 $8.79、
-  //     Gemini 4 Neon $8.26、Claude Sonnet 5.5 $8.50、Gemini 4 Argon $18.40…），
-  //     区划在 $5 就是"高分但没买到天价"的那一小撮。
-  //   ✅ 区内本轮 3 行：GPT-6.2 Astra 68.44% @ $4.76、GPT-6.1 Sol 59.63% @ $1.36、
-  //   GPT-6.2 Sol 57.76% @ $1.12——三台全是 GPT-6 系，这本身就是本榜最值得说的一条。
-  //   ⚠️ 别照抄 vc / finance 的 $2：这张榜的便宜段整体下移半个数量级，$2 只剩 2 行。
-  zone: { cost: 5, value: 50, unit: '%', labels: ['Index', 'Cost'] },
+  //   · $2 = 与 vc / tb / finance / aa 统一（全站图表的高性价比区都在 $2 内）。
+  //     这张榜的便宜段整体下移半个数量级，$2 只留下 2 行（GPT-6.2 Sol $1.12、GPT-6.1 Sol $1.36），
+  //     恰好就是「科研省钱正解」——Astra $4.76 那种封顶点本来也不是"预算有限先看这里"的推荐。
+  //   ✅ 区内本轮 2 行：GPT-6.2 Sol 60.62% @ $1.12、GPT-6.1 Sol 61.06% @ $1.36——两台全是 GPT-6 系。
+  //   ⚠️ 别再单独抬档：抬回 $5 会把 Astra 68.44% @ $4.76 拉进来，与其它四张图的尺子不一致。
+  zone: { cost: 2, value: 50, unit: '%', labels: ['Index', 'Cost'] },
 
   // ==== 后处理（join.mjs）：这张榜"覆盖了谁" ====
   // lagRank 5：排在 vc 1 / aa 2 / tb 3 / finance 4 之后——科研榜是 niche 参照，

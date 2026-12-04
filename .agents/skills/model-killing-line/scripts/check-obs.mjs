@@ -162,11 +162,54 @@ for (const s of sentences) {
 
 }
 
+// ---- 6. 已停用口径：OR 周用量 ----
+// OpenRouter 的周用量数字只存在于内部前端接口（/api/frontend/v1/models/find），
+// ToS 禁止「scrape or copy any information」+「bypass technical measures」，
+// 所以已改走公开的 /api/v1/models —— 那个接口**没有用量字段**，候选池口径改成「新上架」。
+// 解读里再写「T/周」「周用量」「用得最多」就是引用了不存在的数据源。
+// 这条必须查：数字本身查不到出处时，check-obs 其余五项都会放过它。
+const retiredPoolRe = /(\d+(?:\.\d+)?\s*[TBM]\/\s*周|周用量|每周\s*\d|用得最多的(?:是|模型))/g;
+for (const m of text.matchAll(retiredPoolRe)) {
+  const ctx = text.slice(Math.max(0, m.index - 40), m.index + 40).replace(/\s+/g, ' ');
+  warn(`已停用的 OR 周用量口径：「${m[0]}」——${ctx}…（公开 API 无用量字段，候选池改看「新上架」）`);
+}
+
+// ---- 7. 解读里不许写 benchmark 原名 ----
+// 读者不知道 Terminal-Bench 是什么，但知道「复杂任务完成」。
+// 中文名唯一真源 = feeds/*.mjs 的 tab 字段；摘要小标题已经就是中文名，照抄就对。
+// OpenRouter / CommandCode / OpenCode 是产品名不是 benchmark，不在拦截范围。
+const BENCH_ALIAS = [
+  [/(?<![A-Za-z])AA(?![a-z])|Artificial Analysis/g, '综合模型能力'],
+  [/Vals AI Vibe Code(?: Bench)?|Vibe Code(?: Bench)?/g, '网站应用构建'],
+  [/Terminal[- ]?Bench/g, '复杂任务完成'],
+  [/Finance Index/g, '专业金融分析'],
+  [/Science Index/g, '科研任务执行'],
+];
+for (const [re, zh] of BENCH_ALIAS) {
+  for (const m of text.matchAll(re)) {
+    const ctx = text.slice(Math.max(0, m.index - 30), m.index + 30).replace(/\s+/g, ' ');
+    warn(`benchmark 原名「${m[0]}」→ 解读里该写「${zh}」：…${ctx}…`);
+  }
+}
+
+// ---- 8. 链接必须新窗口打开 ----
+// 解读是页面里唯一由 LLM 手写的 HTML，markdown 转 HTML 时最容易漏 target。
+// 站内锚点（#xxx）不算，那些本来就该原地跳。
+for (const m of text.matchAll(/<a\s+([^>]*)>/g)) {
+  const attrs = m[1];
+  const href = (attrs.match(/href="([^"]*)"/) || [])[1] ?? '';
+  if (!href || href.startsWith('#')) continue;
+  const missing = [];
+  if (!/target="_blank"/.test(attrs)) missing.push('target="_blank"');
+  if (!/rel="[^"]*noopener/.test(attrs)) missing.push('rel="noopener"');
+  if (missing.length) warn(`链接缺 ${missing.join(' + ')}（点开会把读者带离本页）：${href.slice(0, 60)}`);
+}
+
 // ---- 输出 ----
 if (issues.length) {
   console.log(`⚠️ obs 校对：${issues.length} 处（仅提示，不阻断）`);
   for (const i of issues) console.log(`  · ${i}`);
   // --strict 兼容占位：不再升失败（obs 写法不限）
 } else {
-  console.log('✓ obs 校对通过（模型名/数字/方向/版本号/尺子 五项）');
+  console.log('✓ obs 校对通过（模型名/数字/方向/版本号/尺子/停用口径 八项）');
 }

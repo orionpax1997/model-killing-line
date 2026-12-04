@@ -39,12 +39,20 @@ import plans from './plans.mjs';
 import go from './go.mjs';
 import openrouter from './openrouter.mjs';
 
-// 顺序即 tab 顺序：代价轴榜（成本越低越好）在前，价值轴两张（次数越多越好）在后，
-// 最后是候选池（不进 tab；join.mjs 拿它去问各榜覆盖了谁）。
+// 顺序即 tab 顺序：代价轴榜（成本越低越好）在前，最后是候选池（不进 tab；join.mjs 拿它去问各榜覆盖了谁）。
 // 金融 / 科研两张指数榜排在编码 / 综合能力 / 终端三张之后：它们是 2026-10 才上线的
 // 多科加权指数（金融按 GDP 加权、科研等权），而前三张是读者最常查的；
 // tab 位置也决定了「多榜同缺时先补哪张」（见各 feed 的 lagRank：vc 1 / aa 2 / tb 3 / finance 4 / science 5）。
+//
+// ⚠️ 订阅两榜（plans / go）**保留脚本、默认不调用**：files / fetch / render 全部留着，
+//    `render.mjs plans go`、`fetch.mjs plans go`、`summary.mjs plans go` 显式指定时照常跑；
+//    但默认一轮（fetch 空参 / render 空参 / doctor / all）不抓、不画、不体检它们。
+//    与之前的区别：`always: false`（显式）≠ `optional: true`（失败仍继续）。
+//    想跑订阅图或加新榜时，先把该 feed 的 `always: true` 加上再说，不要把 FEEDS 改回默认集。
 export const FEEDS = [aa, vc, tb, finance, science, plans, go, openrouter];
+
+/** 默认调用集：代价轴五榜 + 候选池；订阅两榜（plans / go）要显式传 id 才跑。 */
+export const DEFAULT_FEEDS = FEEDS.filter((f) => f.id !== 'plans' && f.id !== 'go');
 
 /** 可独立渲染的图表源，包括评测和订阅数据。 */
 export const CHART_FEEDS = FEEDS.filter((f) => !f.chartless);
@@ -61,8 +69,13 @@ export const byId = (id) => {
   return f;
 };
 
-/** 命令行位置参数 → feed 列表；空参数 = 全部（optional 的由驱动器判断数据在不在） */
+/**
+ * 命令行位置参数 → feed 列表；空参数 = 默认集（plans / go 不参与）；
+ * 传 `all` = 全部（含订阅两榜，显式全跑）。
+ * 驱动器拿到 feed 列表后，订阅两榜无数据时自动跳过（optional 语义不变）。
+ */
 export const pickFeeds = (ids) => {
   const wanted = ids.filter((s) => s !== 'all');
-  return wanted.length ? wanted.map(byId) : FEEDS;
+  if (ids.includes('all')) return [...FEEDS];
+  return wanted.length ? wanted.map(byId) : DEFAULT_FEEDS;
 };

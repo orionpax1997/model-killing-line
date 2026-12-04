@@ -156,7 +156,7 @@ for (const b of boards) {
       const orMatch = poolRows.find((r) => canonKey(r.short_name) === canonKey(a.model));
       // 信号源自己知道"这条在榜单上什么水平"，池里有的字段（排名 / 用量 / 价格）由池补。
       const entry = {
-        ...(orMatch ? poolFeed.entryOf(orMatch) : { rank: null, or_key: a.canon, weekly_tokens: 0 }),
+        ...(orMatch ? poolFeed.entryOf(orMatch) : { rank: null, or_key: a.canon, fresh_days: null }),
         ...sig.feed.signal.entry(a, sig.shown),
         predecessor: { board: b.id, key: findPredecessor(a.canon, b.id)?.key ?? a.canon, via: 'aa-highlight-no-or' },
       };
@@ -173,7 +173,7 @@ for (const s of successors) {
   const tag = s.predecessor.via ? 'AA highlight' : `${boardName(s.predecessor.board)} 缺`;
   console.log(`  🆕 ${s.short_name} → ${s.predecessor.board}:${s.predecessor.key}  (${tag})`);
 }
-for (const f of free) console.log(`  🆓 ${f.short_name} (${(f.weekly_tokens / 1e12).toFixed(2)}T/wk)`);
+for (const f of free) console.log(`  🆓 ${f.short_name} (${f.fresh_days == null ? '上架未知' : f.fresh_days + ' 天前'})`);
 for (const s of skipped) {
   const where = (s.stillOn ?? []).join('/');
   const lack = (s.missingOn ?? []).join('/');

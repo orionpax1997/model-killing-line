@@ -14,8 +14,13 @@
 - **⚡ 为空是正常结果**：最快点若正好在前沿上，它只有 🔪 没有 ⚡；`summary.mjs` 会点名最快者是否在前沿。
 - **Y 轴跨 tab 不可比**（Index vs 通过率 vs 加权指数 vs 智力）；唯一例外是两张订阅榜同用 AA 智力。tab 顶 `note` 须写清尺子，解读跨榜只做定性比较。
 - **阈值唯一真源 = `feeds/<id>.mjs` 的 `zone`**：图、表、`join` 判定同读它。**绘图算法唯一真源 = `lib/chart-common.mjs` / `lib/cost-chart.mjs`**。表格/tooltip 唯有 `lib/table.mjs` / `lib/tip.mjs`。
+- **署名唯一真源 = `lib/credit.mjs`**：`AUTHOR` 出现在页脚与 `<meta name="author">` / OG 卡片。别处写死作者名（包括旧署名）会被 `doctor.mjs` 抓到。**图表内不放角标水印**；页脚只留一行免责声明 + 「完整数据来源」链接（作者要求精简）。
+- **抓取必须走公开接口 + 诚实 UA**：`lib/net-fetch.mjs` 的默认 UA 是 `model-killing-line/1.0`，各 feed 可追加但**不得伪装浏览器**、不得伪造 `origin` / `referer`。OpenRouter 旧版用内部前端接口 + 伪装 Chrome 违反了其 ToS（禁止 crawler / bypass technical measures），已改走公开的 `/api/v1/models`。改数据源前先看 `SOURCES.md` 的合规状态表。
+- **候选池口径 = 新上架，不是周用量**：公开 API 没有用量字段，`or-data.json` 按 `created` 降序。解读里写「T/周」「周用量」「用得最多」就是在引用已停用的数据源，`check-obs.mjs` 第 6 项会拦。
+- **许可双轨不可合并**：代码 Apache-2.0 / 内容 CC BY-SA 4.0。CC BY-SA 的「相同方式共享」是挡住「扒图做付费内容」的那条，换成纯 CC BY 或 MIT+署名声明都会丢掉这个约束力。
+- **字体表唯一真源 = `lib/fonts.mjs`**：页面（`page.css` 的 `__FONT_*__` 占位，build 替换）与 SVG 图内文字（直接引 `FONT_SANS`）共用同一份栈；任何地方再写一份字面量字体栈都会让图里图外不一致，`doctor.mjs` 会告警。
 - **Y 轴上沿默认 `ceil5(最大+2)`**，与 `yMaxFloor` 取大；分数段窄的榜（finance/science）用 `yMaxMode:'exact'`，加新榜时(取整顶−最大)/(顶−底)>10% 就换 exact。
-- **高性价比区两条件按本榜分布重算**，不照抄别榜（科研榜 `Index>50% 且 <$5`）。
+- **高性价比区两条件按本榜分布重算**，不照抄别榜；但成本门槛统一在 **$2 内**（五张代价轴榜同尺：aa/vc/tb/finance/science 都是 `cost < $2`），只调 Y 阈值（如科研榜 `Index>50%`）。
 
 ## 新增榜
 

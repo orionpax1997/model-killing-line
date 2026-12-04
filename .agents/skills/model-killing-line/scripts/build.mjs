@@ -19,6 +19,8 @@ import { loadBoards } from './lib/boards.mjs';
 import { zoneLabel } from './lib/zones.mjs';
 import { renderBenchRows } from './lib/table.mjs';
 import { PAGE_TIP_HELPERS } from './lib/tip.mjs';
+import { injectFonts } from './lib/fonts.mjs';
+import { AUTHOR, COPYRIGHT, REPO, SITE } from './lib/credit.mjs';
 
 const DIR = outputDir();
 const OUT = outputPath(DIR, 'index.html');
@@ -191,9 +193,6 @@ const staleObsBanner = () => {
 };
 const number = new Intl.NumberFormat('zh-CN');
 const escapeAttr = (text) => escapeHtml(text).replace(/"/g, '&quot;');
-const externalLink = (url, text) =>
-  `<a href="${escapeAttr(url)}" target="_blank" rel="noopener">${escapeHtml(text)} <span aria-hidden="true">↗</span></a>`;
-const REPO = 'https://github.com/orionpax1997/model-killing-line';
 const TABS = boards.map(({ feed }, i) => `
         <button class="tab" id="tab-${feed.domId}" type="button" role="tab" aria-controls="board-${feed.domId}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${feed.tab}</button>`).join('');
 
@@ -202,7 +201,7 @@ const socialLink = (url, label, icon) => `
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${icon}</svg>
       </a>`;
 const SOCIAL_LINKS = [
-  socialLink('https://github.com/orionpax1997', 'GitHub', '<path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12c0 4.42 2.87 8.17 6.84 9.49.5.09.68-.22.68-.48l-.01-1.87c-2.78.6-3.37-1.18-3.37-1.18-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03a9.6 9.6 0 0 1 5 0c1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.6 1.03 2.69 0 3.84-2.34 4.69-4.57 4.94.36.31.68.92.68 1.85l-.01 2.76c0 .27.18.58.69.48A10 10 0 0 0 22 12c0-5.52-4.48-10-10-10Z"/>'),
+  socialLink(`${REPO}`, 'GitHub', '<path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12c0 4.42 2.87 8.17 6.84 9.49.5.09.68-.22.68-.48l-.01-1.87c-2.78.6-3.37-1.18-3.37-1.18-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03a9.6 9.6 0 0 1 5 0c1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.6 1.03 2.69 0 3.84-2.34 4.69-4.57 4.94.36.31.68.92.68 1.85l-.01 2.76c0 .27.18.58.69.48A10 10 0 0 0 22 12c0-5.52-4.48-10-10-10Z"/>'),
   socialLink('https://b23.tv/xqsZEd7', 'B 站', '<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.75" y="7.5" width="18.5" height="13.25" rx="3"/><path d="m7 3.25 4 4.25m6-4.25-4 4.25m-6 6.25 2.5-.9m5 0 2.5.9m-7.5 2.75 1.3 1.1 1.2-1 1.2 1 1.3-1.1"/></g>'),
   socialLink('https://v.douyin.com/6mhIbzfFIAc/', '抖音', '<path fill="currentColor" d="M14 2.25h3.15c.24 2.58 1.85 4.1 4.35 4.3v3.22a8.19 8.19 0 0 1-4.3-1.28v7.26a6 6 0 1 1-6.82-5.94v3.29a2.8 2.8 0 1 0 3.62 2.65z"/>'),
 ].join('');
@@ -288,9 +287,20 @@ const html = `<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>模型斩杀线：${titles}</title>
+<title>${SITE}：${titles}</title>
+<meta name="author" content="${AUTHOR}">
+<meta name="description" content="${SITE}：${titles}。按单次任务成本对主流大模型做性价比排名，含 Artificial Analysis 与 Vals AI 五张公开榜单。">
+<meta name="copyright" content="${COPYRIGHT} · 内容 CC BY-SA 4.0 / 代码 Apache-2.0">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="${SITE}">
+<meta property="og:title" content="${SITE}：${titles}">
+<meta property="og:description" content="按单次任务成本对主流大模型做性价比排名。作者：${AUTHOR}">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${SITE}：${titles}">
+<meta name="twitter:description" content="按单次任务成本对主流大模型做性价比排名。作者：${AUTHOR}">
 <style>
-${readFileSync(new URL('page.css', import.meta.url), 'utf8')}
+${injectFonts(readFileSync(new URL('page.css', import.meta.url), 'utf8'))}
 </style>
 </head>
 <body>
@@ -310,7 +320,7 @@ ${readFileSync(new URL('page.css', import.meta.url), 'utf8')}
       <span class="sr-only">切换榜单</span>
       <select>${boards.map(({ feed }) => `<option value="tab-${feed.domId}">${escapeHtml(feed.tab)}</option>`).join('')}</select>
     </label>
-    <a class="insights-link" href="#insights">本期解读 <span aria-hidden="true">↓</span></a>
+    <a class="insights-link" href="#insights"><span class="insights-label">本期解读</span><span class="insights-arrow" aria-hidden="true">↓</span></a>
   </aside>
   <div class="report-content">
     <p class="stale" id="stale-tip" role="status" hidden>这份报告已超过 15 天，请查看最新版本。</p>
@@ -326,12 +336,7 @@ ${boards.map(renderPanel).join('\n')}
 </main>
 <footer class="site-footer" id="sources">
   <div class="wrap footer-inner">
-    <div>
-      <h2>来源与署名</h2>
-      <p>项目代码采用 ${externalLink(REPO + '/blob/main/LICENSE', 'MIT')} 许可 · ${externalLink(REPO + '/blob/main/SOURCES.md', '完整来源说明')}</p>
-      <p>榜单数据来自第三方公开来源，仅供学习交流，不构成选型或采购建议。商标与原始数据归各权利人所有。</p>
-    </div>
-    <a class="back-top" href="#top">返回顶部 ↑</a>
+    <p class="footer-note">榜单数据来自第三方公开来源，仅供学习交流，不构成选型或采购建议；商标与原始数据归各权利人所有。<a href="${escapeAttr(REPO + '/blob/main/SOURCES.md')}" target="_blank" rel="noopener">完整数据来源 ↗</a></p>
   </div>
 </footer>
 

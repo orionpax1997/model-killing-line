@@ -4,19 +4,20 @@
 // feeds/<id>.mjs 里；本文件只负责「挑哪些 feed → 调它自己的 render() → 打日志」。
 // 以前每张榜一个 render-<id>.mjs，五个文件里九成是同一份骨架的复制。
 //
-// 用法: node scripts/render.mjs                 # 全部有数据的榜
+// 用法: node scripts/render.mjs                 # 默认集（订阅两榜 plans/go 默认不画）
+//       node scripts/render.mjs plans go        # 显式画订阅两榜
 //       node scripts/render.mjs vc tb           # 只画这两张
 //       node scripts/render.mjs vc --in other.json --out other.svg   # 单张榜换文件
 //   默认读写 os.tmpdir()/model-killing-line/（--dir / MKL_DIR 可覆盖）
 import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv, outputDir, outputPath, positional, runCmd } from './lib/net-fetch.mjs';
-import { FEEDS, pickFeeds } from './feeds/index.mjs';
+import { DEFAULT_FEEDS, pickFeeds } from './feeds/index.mjs';
 
 const DIR = outputDir();
 const picks = pickFeeds(positional());
 if (!picks.length) {
-  console.error(`no feed selected — 可用: ${FEEDS.map((f) => f.id).join(' ')}`);
+  console.error(`no feed selected — 默认: ${DEFAULT_FEEDS.map((f) => f.id).join(' ')}；订阅榜显式传 plans/go`);
   process.exit(1);
 }
 

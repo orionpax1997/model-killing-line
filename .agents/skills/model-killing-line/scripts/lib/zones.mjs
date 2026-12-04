@@ -17,7 +17,7 @@ import { fmtReq } from './chart-common.mjs';   // 请求数格式化（1k → "1
 export const MIN_STEP = 0.5;
 
 /**
- * zone 阈值 → 一行人话（"Index > 35 且 Cost < $1" / "智力 ≥ 35 且 ≥ 100k 次/月"）。
+ * zone 阈值 → 一行人话（"Index > 35 且 Cost < $2" / "智力 ≥ 35 且 ≥ 100k 次/月"）。
  *
  * 阈值只有一个真源 = 各 feed 自己的 `zone` 对象；以前 render 的日志只打像素矩形
  * （x= 70 → 373.8），想看判据得去翻 feeds/<id>.mjs 源码。这里把 zone 对象翻译成人话，
