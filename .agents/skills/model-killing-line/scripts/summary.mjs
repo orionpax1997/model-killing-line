@@ -43,6 +43,7 @@ import { zoneLabel } from './lib/zones.mjs';
 import { fmtReq } from './lib/chart-common.mjs';
 import { ancestorCandidates } from './lib/succession.mjs';
 import { canonKey, canonKeys, tierCompatible, canonVariants, tiersOf } from './lib/canon.mjs';
+import { today } from './lib/dates.mjs';
 
 const DIR = outputDir();
 const boards = loadBoards(DIR, hasFlag('--report') ? REPORT_FEEDS : undefined);
@@ -370,7 +371,7 @@ const hasIn = (b, name) => canonVariants(name).some((k) => b.index.has(k));
 // ---- 逐榜 ----
 // --rank 时跳过逐榜大段：名次查询只打命中行，否则 50KB 会淹没答案
 const _dumpBoards = RANK_ASK.length ? [] : shownBoards;
-const json = { generated: new Date().toISOString().slice(0, 10), boards: [] };
+const json = { generated: today(), boards: [] };
 push(`模型斩杀线 · 本轮摘要（写解读用）`);
 push(`目录: ${DIR}   生成: ${json.generated}`);
 

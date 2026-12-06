@@ -13,6 +13,7 @@ import { hasFlag, outputDir, outputPath, positional, runCmd } from './lib/net-fe
 import { loadBoards } from './lib/boards.mjs';
 import { searchUrl } from './lib/openrouter.mjs';
 import { canonKey, canonVariants } from './lib/canon.mjs';
+import { today } from './lib/dates.mjs';
 
 const DIR = outputDir();
 const boards = loadBoards(DIR);
@@ -41,7 +42,7 @@ const lookup = (name) => flat[name] ?? byNorm[canonKey(name)] ?? byNorm[canonVar
 if (hasFlag('--dump')) {
   const out = outputPath(DIR, 'links.json');
   writeFileSync(out, JSON.stringify({
-    generated: new Date().toISOString().slice(0, 10),
+    generated: today(),
     boards: perBoard,
     flat,
     // 归一化键 → url：查 "DeepSeek V4.1 Flash (latest)" / "deepseek v4.1 flash 1017 (off-peak)"

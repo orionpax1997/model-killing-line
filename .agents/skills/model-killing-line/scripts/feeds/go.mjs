@@ -33,6 +33,7 @@ import { cleanFamilies } from '../lib/families.mjs';
 import { tipCard, TIP_FRONT, TIP_CONTRIB, TIP_PEAK } from '../lib/tip.mjs';
 import { dsLink } from '../lib/openrouter.mjs';
 import { buildAaIndex, resolveAa } from '../lib/canon.mjs';
+import { today } from '../lib/dates.mjs';
 
 const baseModel = (m) => m.replace(/\s*\((?:off-)?peak\)$/i, '');
 const isPeak = (r) => /\(peak\)$/i.test(r.model);
@@ -283,7 +284,7 @@ export default {
       requests_note: `Console 页只给 Est. requests / 5 hr（官方估算）；月 = ${MONTH_PER_5H}×5h、周 = ${WEEK_PER_5H}×5h（旧官方估算表的恒等式，逐模型成立）`,
       tokens_source: 'n/a (新页已下线 token 画像段落)',
       tokens_per_request: {},
-      generated: new Date().toISOString().slice(0, 10),
+      generated: today(),
       catalog_size: apiModels.length,
       peak_twins: peakCount,
       rows: finalRows,

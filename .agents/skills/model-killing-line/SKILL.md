@@ -43,7 +43,7 @@ node $S/build.mjs --with-top-missing --obs /tmp/mkl-obs.html  # 注入解读 →
 feeds/<id>.mjs   ← 该源全部口径；新增榜 = 新建文件 + index.mjs 注册一行
 feeds/index.mjs  ← 注册表（顺序 = tab 顺序）
 doctor / fetch / render / join / link / build / summary / check-obs / all  ← 驱动器（见各脚本头注释）
-lib/             ← 引擎，无榜单知识：绘图/表格/tooltip/网络/logo/链接/解析/猜上一代；canon.mjs 是跨榜身份归一唯一真源，fonts.mjs 是全站字体表唯一真源，credit.mjs 是作者署名唯一真源
+lib/             ← 引擎，无榜单知识：绘图/表格/tooltip/网络/logo/链接/解析/猜上一代；canon.mjs 是跨榜身份归一唯一真源，fonts.mjs 是全站字体表唯一真源，credit.mjs 是作者署名唯一真源，dates.mjs 是报告日期口径唯一真源
 ```
 
 用户参数：`--dir/--out/--in/--top/--with-top-missing/--obs/--skip-doctor/--snap/--no-build/--compact/--rank`；环境 `MKL_DIR`、`MKL_INCLUDE_TOP_MISSING`、`MKL_OBS`、`MKL_HTTP_TIMEOUT_MS`（默认 30000）。`all.mjs --log <file>` 落盘整轮日志（父目录自动建，`~` 展开）。`--strict` 已废弃：`check-obs.mjs` 不再升失败（obs 写法不限），传了也不报错。
@@ -106,6 +106,6 @@ OR Top Weekly 单独成段（量级读 `or-data.json` 的 `weekly_tokens`）。�
 - **字体只改 `scripts/lib/fonts.mjs`**（`FONT_SANS` / `FONT_SERIF` / `FONT_MONO`）：栈内按「尽量好看的放前、没有就降级」排。`page.css` 用 `__FONT_*__` 占位（build 替换），SVG 直接引 `FONT_SANS`；**不要在 CSS / feed 里再写字面量字体栈**（`doctor.mjs` 会告警）。
 - **字体栈必须兼顾别人的机器**（读者在 macOS / Windows / Linux 上打开）：三组栈都要覆盖各平台**默认字体**，且按此顺排——具体好看的字体名 → 系统关键字（`system-ui` / `ui-monospace` / `ui-serif`）→ 通用族。已知两个“拓栈”坑写在 `fonts.mjs` 头注释：`ui-*` 关键字 / `Courier New`+`Arial` 在 Linux 上是 Liberation 的别名，写前面会把偏好字体全堵住。改完用 `print-to-pdf` + `pdffonts` 验证实际落的字族。
 - `build.mjs` 打印的 frontier/fast/zone 名单与页面表格 🔪/⚡/区同一份 `compute()`，连阈值判据一起；`labeled: X/N` 的未放下项只是排版结果，**不进解读**。
-- `index.html`：hover 出卡片；行与模型名可点（OR 详情，无则搜索）；页头生成日期，超 15 天过期提示。
+- `index.html`：hover 出卡片；行与模型名可点（OR 详情，无则搜索）；页头生成日期（`lib/dates.mjs` 的 `today()`，按 `REPORT_TZ` 算，**不是 UTC**），超 15 天过期提示。
 - 解读基于本轮数据且已跑 `check-obs`（仅提示）；📌 首条标题就是 **📌 太长不看**（不加「· 全榜三档」），**只有三档**（成本优先 / 效率优先 / 能力优先，名不能去掉，**不写「任务换人」段**）——三档都带跨榜佐证（不只 AA）；**三档各占一个 `<p>` 段落**，不能挤成一整块；语气像跟人说话，不照搬摘要罗列。
 - 解读只写页面上的五张代价轴榜（+ OR Top Weekly）；**订阅两榜（CommandCode / OpenCode Go）不进解读**——它们不在页面 tab 里。

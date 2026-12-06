@@ -21,6 +21,7 @@ import { renderBenchRows } from './lib/table.mjs';
 import { PAGE_TIP_HELPERS } from './lib/tip.mjs';
 import { injectFonts } from './lib/fonts.mjs';
 import { AUTHOR, COPYRIGHT, REPO, SITE } from './lib/credit.mjs';
+import { today } from './lib/dates.mjs';
 
 const DIR = outputDir();
 const OUT = outputPath(DIR, 'index.html');
@@ -181,7 +182,7 @@ for (const b of boards) {
     + (sets.worst ? ` · worst ${sets.worst.model}` : ''));
 }
 
-const GEN_DATE = new Date().toISOString().slice(0, 10);
+const GEN_DATE = today();
 // 沿用旧解读时页面上那条黄条：把「为什么可能是旧的」说清楚（不再是只藏在控制台的 ↩️）。
 const staleObsBanner = () => {
   const why = [];

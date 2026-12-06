@@ -33,6 +33,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { getText } from '../lib/net-fetch.mjs';
+import { today } from '../lib/dates.mjs';
 
 /** OpenRouter 公开 API（llms.txt 文档化的端点，非内部接口） */
 const MODELS_API = 'https://openrouter.ai/api/v1/models';
@@ -133,7 +134,7 @@ async function fetchOpenRouter({ DIR, OUT, log, top }) {
   try {
     const ids = models.map((m) => m.id).filter(Boolean);
     if (ids.length) {
-      writeFileSync(path.join(DIR, 'or-ids.json'), JSON.stringify({ generated: new Date().toISOString().slice(0, 10), ids }, null, 0) + '\n');
+      writeFileSync(path.join(DIR, 'or-ids.json'), JSON.stringify({ generated: today(), ids }, null, 0) + '\n');
       log(`OR 模型 id 清单: ${ids.length} 个 → or-ids.json（详情页链接存在性校验用）`);
     }
   } catch (e) {

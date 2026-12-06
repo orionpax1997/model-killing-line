@@ -16,6 +16,7 @@ import { leaderboardTable, parseLeaderboardRows, parseUpdated, foldByModel } fro
 import { frontierByCost, efficientSet, labeledLine } from '../lib/chart-common.mjs';
 import { inCostZone, zoneLabel } from '../lib/zones.mjs';
 import { tipCard, TIP_FAST } from '../lib/tip.mjs';
+import { today } from '../lib/dates.mjs';
 
 // ⚡ 分数下限：TB 没有显示门槛，但 0 分的行不能当「高效」——
 // ⚡ 本意是「被压制但跑得更快、依然交出可用的结果」；0 分跑得再快也没有用。
@@ -90,7 +91,7 @@ export default {
       url: URL,
       updated,
       rows: data.length,
-      generated: new Date().toISOString().slice(0, 10),
+      generated: today(),
     }, null, 1) + '\n');
     log(`source: ${URL}  updated: ${updated}  rows: ${data.length} (cost 缺失 ${noCost} 行，只进表格不进图)  → ${OUT}`);
     if (folded.length) log('多 harness 折叠（保留最高分 run）:', folded.map((r) => `${r.model}[${r.runs.join('+')}→${r.harness}]`).join(', '));

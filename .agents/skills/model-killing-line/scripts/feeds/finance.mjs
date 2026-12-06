@@ -36,6 +36,7 @@ import { leaderboardTable, parseLeaderboardRows, parseUpdated, foldByModel } fro
 import { frontierByCost, efficientSet, labeledLine } from '../lib/chart-common.mjs';
 import { inCostZone, zoneLabel } from '../lib/zones.mjs';
 import { tipCard, TIP_FAST } from '../lib/tip.mjs';
+import { today } from '../lib/dates.mjs';
 
 // 显示门槛（与 vc 的 MIN_SCORE 同义）：50 分及以下不上图也不上表。
 const MIN_SCORE = 50;
@@ -140,7 +141,7 @@ export default {
       formula: weightText,
       weights,
       below_threshold: dropped.map((r) => r.model),   // 数据留着，但不上表、不上图
-      generated: new Date().toISOString().slice(0, 10),
+      generated: today(),
     }, null, 1) + '\n');
     log(`source: ${URL}  updated: ${updated}  rows: ${data2.length} (门槛外 Index ≤ ${MIN_SCORE} ${dropped.length} 行，不显示；cost 缺失 ${noCost} 行，只进表格不进图)`);
     log(`分量基准: ${components.map((c) => c.slug).join(', ') || '(未解析到)'}  公式: ${weightText ?? '(未解析到)'}`);

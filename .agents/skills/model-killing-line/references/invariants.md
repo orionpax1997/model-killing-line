@@ -19,6 +19,7 @@
 - **候选池口径 = 新上架，不是周用量**：公开 API 没有用量字段，`or-data.json` 按 `created` 降序。解读里写「T/周」「周用量」「用得最多」就是在引用已停用的数据源，`check-obs.mjs` 第 6 项会拦。
 - **许可双轨不可合并**：代码 Apache-2.0 / 内容 CC BY-SA 4.0。CC BY-SA 的「相同方式共享」是挡住「扒图做付费内容」的那条，换成纯 CC BY 或 MIT+署名声明都会丢掉这个约束力。
 - **字体表唯一真源 = `lib/fonts.mjs`**：页面（`page.css` 的 `__FONT_*__` 占位，build 替换）与 SVG 图内文字（直接引 `FONT_SANS`）共用同一份栈；任何地方再写一份字面量字体栈都会让图里图外不一致，`doctor.mjs` 会告警。
+- **日期口径唯一真源 = `lib/dates.mjs`**：页头报告日期、各榜 meta 的 `generated`、`links.json`、doctor 新鲜度都走 `today()`（时区 `REPORT_TZ`，默认 `Asia/Shanghai`）。**禁止 `new Date().toISOString().slice(0,10)`**——那是 UTC，而 cron 是本地 06:00 跑（= 前一天 22:00 UTC），页头会连续两轮写同一个日期，读者以为页面没更新，`build.mjs` 的 obs-stale 判定也会跟着误报。`doctor.mjs` 静态拦截这个写法。
 - **Y 轴上沿默认 `ceil5(最大+2)`**，与 `yMaxFloor` 取大；分数段窄的榜（finance/science）用 `yMaxMode:'exact'`，加新榜时(取整顶−最大)/(顶−底)>10% 就换 exact。
 - **高性价比区两条件按本榜分布重算**，不照抄别榜；但成本门槛统一在 **$2 内**（五张代价轴榜同尺：aa/vc/tb/finance/science 都是 `cost < $2`），只调 Y 阈值（如科研榜 `Index>50%`）。
 

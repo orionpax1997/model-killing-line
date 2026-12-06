@@ -33,6 +33,7 @@ import { getText } from '../lib/net-fetch.mjs';
 import { frontierByCost, efficientSet, labeledLine } from '../lib/chart-common.mjs';
 import { inCostZone, zoneLabel } from '../lib/zones.mjs';
 import { tipCard, TIP_FAST } from '../lib/tip.mjs';
+import { today } from '../lib/dates.mjs';
 
 // 非前沿点按 creator 上色：已知厂商用手挑的颜色，未知厂商按名字散列（同一 creator 恒定同色）
 const CREATOR_COLORS = {
@@ -256,7 +257,7 @@ export default {
       version: null,               // AA 无版本号（每日刷新）
       updated: null,               // 页面不给日期
       note: '每日更新，无版本号',
-      generated: new Date().toISOString().slice(0, 10),
+      generated: today(),
     }, null, 1) + '\n');
     log(`source: ${URL}  trs: ${trs.length}  有 Index: ${rows.length}  门槛内(>${MIN_INDEX}): ${rows.length - below.length}  入图(成本>0): ${rows.filter(plottable).length}  → ${OUT}`);
     log(`门槛外（Index ≤ ${MIN_INDEX}，数据留着但不上表/不上图）: ${below.length} 行`);

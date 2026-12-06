@@ -41,6 +41,7 @@ import { cleanFamilies } from '../lib/families.mjs';
 import { tipCard, TIP_FRONT, TIP_CONTRIB } from '../lib/tip.mjs';
 import { dsLink } from '../lib/openrouter.mjs';
 import { canonKey, buildAaIndex, resolveAa } from '../lib/canon.mjs';
+import { today } from '../lib/dates.mjs';
 
 // peak/off-peak 孪生名带「 (peak)」/「 (off-peak)」后缀，查 logo 前要剥掉，
 // 否则带后缀的那个点会退化成无图标的实心小圆点（同一款模型却在图上长得不一样）。
@@ -505,7 +506,7 @@ export default {
       plan_mix_requests: planMixRequests,
       plan_mix_label: planMixLabel,
       rolling_window: { five_hour: win5h, weekly: winWeek },
-      generated: new Date().toISOString().slice(0, 10),
+      generated: today(),
       catalog_size: catalog.length,
       aa_intersection_raw: hits.length,
       rows: finalRows,

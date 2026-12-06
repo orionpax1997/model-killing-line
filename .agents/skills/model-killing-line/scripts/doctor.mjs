@@ -10,7 +10,8 @@
 //      而且报错栈里看不出是哪个源。
 //   2. 网络自检：对每个源的主机名发一次 HEAD/GET，看代理通不通；失败只告警不退出
 //      （离线环境下仍可用已有数据重建页面）。
-//   3. 数据新鲜度：各榜数据文件是否存在、meta 的 generated / updated 是多少天前。
+//   3. 数据新鲜度：各榜数据文件是否存在、meta 的 generated / updated 是多少天前（日历日差，口径 = REPORT_TZ）。
+//      日期口径自查：报告日期只能从 lib/dates.mjs 取，不许再用 UTC 的 toISOString().slice(0,10)。
 //   4. 行数突变：与快照（--snap 文件）比对，单榜变化超过 40% 提示「先读该源 fetch() 头注释」。
 //      以前这条只写在 SKILL.md 的完成标准里，全靠人眼盯——这轮 AA 203→32、CC 107→61
 //      都是正常的过滤结果，肉眼分辨不出是过滤还是改版。
@@ -24,6 +25,7 @@ import { DEFAULT_FEEDS } from './feeds/index.mjs';
 // 显式传 plans/go 时走 fetch/render 单命令，不经 doctor。
 import { FONT_TOKENS } from './lib/fonts.mjs';
 import { AUTHOR } from './lib/credit.mjs';
+import { REPORT_TZ, today, daysBetween } from './lib/dates.mjs';
 
 const DIR = outputDir();
 // --snap -  = 快照放在产物目录里（all.mjs 默认这么用，这样 --dir / MKL_DIR 换了目录快照跟着走）
@@ -138,6 +140,34 @@ if (crawlBad.length) {
   ok.push('抓取合规：无伪装 UA / 伪造来源头 / 内部前端接口调用（全部走公开端点 + 诚实 UA）');
 }
 
+// ---- 1b1. 日期口径自查：报告日期只能从 lib/dates.mjs 取 ----
+// 起因：全管线曾用 `new Date().toISOString().slice(0, 10)`（UTC 日期）当报告日期。
+// cron 每天 06:00 CST = 前一天 22:00 UTC 跑，页头连续两轮写同一个日期，
+// 读者以为「页面没更新」，build 的黄条判定也跟着误报。这类写法不会报错，只能静态守。
+const DATE_SCAN = [...CRAWL_SCAN];
+for (const rel of ['doctor.mjs', 'build.mjs', 'summary.mjs', 'render.mjs', 'link.mjs']) {
+  const p = path.join(HERE, rel);
+  if (existsSync(p)) DATE_SCAN.push([rel, readFileSync(p, 'utf8')]);
+}
+const dateBad = [];
+// 先脱字符串字面量再查：doctor 自己的告警文案里就写着这个写法，不脱会“自己抓自己”。
+const stripStrings = (src) => src
+  .replace(/'(?:[^'\\]|\\.)*'/g, "''")
+  .replace(/"(?:[^"\\]|\\.)*"/g, '""')
+  .replace(/`(?:[^`\\]|\\.)*`/g, '``');
+for (const [label, src] of DATE_SCAN) {
+  if (label === 'lib/dates.mjs') continue;          // 真源自己可以写
+  const body = stripStrings(stripComments(src));
+  if (/toISOString\(\)\s*\.\s*slice\(\s*0\s*,\s*10\s*\)/.test(body)) {
+    dateBad.push(label);
+  }
+}
+if (dateBad.length) {
+  warns.push(`日期口径：${dateBad.join('、')} 里用 UTC 取日期（toISOString().slice(0,10)）—— 报告时间是 ${REPORT_TZ} 06:00，UTC 还停在前一天；改用 lib/dates.mjs 的 today()`);
+} else {
+  ok.push(`日期口径：报告日期（今天 ${today()}，${REPORT_TZ}）只在 lib/dates.mjs 取，无 UTC 写法`);
+}
+
 // ---- 1c. 署名自查：作者名只能写在 lib/credit.mjs ----
 // 署名出现在页脚 + <meta author> + OG 卡片。统一走 credit.mjs，这里只查「又写死回去了」：
 // 别处再出现作者名字面量（而不是引 AUTHOR 常量）就会在改署名时漏掉某一处。
@@ -193,7 +223,6 @@ for (const [host, ids] of hosts) {
 // ---- 3. 数据新鲜度 + 4. 行数突变 ----
 const snap = existsSync(SNAP ?? '') ? JSON.parse(readFileSync(SNAP, 'utf8')) : {};
 const nextSnap = {};
-const today = new Date();
 for (const feed of DEFAULT_FEEDS) {
   const dataPath = path.join(DIR, feed.files.data);
   const metaPath = feed.files.meta ? path.join(DIR, feed.files.meta) : null;
@@ -211,7 +240,9 @@ for (const feed of DEFAULT_FEEDS) {
   }
   const meta = metaPath && existsSync(metaPath) ? JSON.parse(readFileSync(metaPath, 'utf8')) : {};
   const gen = meta.generated ?? null;
-  const ageDays = gen ? Math.round((today - new Date(gen)) / 864e5) : null;
+  // 天数差按**日历日**算（lib/dates.mjs），不拿 Date 对象硬减：
+  // 以前 `today - new Date('2026-12-05')` 在 22:00 会四舍五入成「1 天前」，同一份当天的数据被报成旧的。
+  const ageDays = daysBetween(gen);
   const ageTxt = ageDays == null ? '未知' : `${ageDays} 天前`;
   nextSnap[feed.id] = rows;
 

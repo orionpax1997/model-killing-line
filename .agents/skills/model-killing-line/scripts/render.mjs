@@ -13,6 +13,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv, outputDir, outputPath, positional, runCmd } from './lib/net-fetch.mjs';
 import { DEFAULT_FEEDS, pickFeeds } from './feeds/index.mjs';
+import { today } from './lib/dates.mjs';
 
 const DIR = outputDir();
 const picks = pickFeeds(positional());
@@ -40,7 +41,7 @@ for (const feed of picks) {
   const frontierNames = (out.frontier ?? []).map((f) => f.model ?? f);
   const placed = (out.placedLabels ?? []).map((l) => l.text);
   const labelsPath = path.join(DIR, `${feed.id}-labels.json`);
-  writeFileSync(labelsPath, JSON.stringify({ rendered: new Date().toISOString().slice(0, 10), frontier: frontierNames, placed }, null, 1) + '\n');
+  writeFileSync(labelsPath, JSON.stringify({ rendered: today(), frontier: frontierNames, placed }, null, 1) + '\n');
 
   for (const line of feed.log?.(out, { DIR, IN, OUT }) ?? []) console.log(line);
 }

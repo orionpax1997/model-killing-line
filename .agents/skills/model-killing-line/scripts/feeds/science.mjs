@@ -39,6 +39,7 @@ import { leaderboardTable, parseLeaderboardRows, parseUpdated, foldByModel } fro
 import { frontierByCost, efficientSet, labeledLine } from '../lib/chart-common.mjs';
 import { inCostZone, zoneLabel } from '../lib/zones.mjs';
 import { tipCard, TIP_FAST } from '../lib/tip.mjs';
+import { today } from '../lib/dates.mjs';
 
 // ⚡ 分数下限：本榜没有显示门槛（全量上表），但 0/20 分的行不能当「高效」——
 // ⚡ 的本意是「被压制但跑得更快、依然交出可用的结果」。
@@ -142,7 +143,7 @@ export default {
       components,
       formula,
       weighted: false,   // 与金融榜相反：这里是等权 AVG，不是 GDP 加权
-      generated: new Date().toISOString().slice(0, 10),
+      generated: today(),
     }, null, 1) + '\n');
     const noCost = data.filter((r) => r.cost == null).length;
     log(`source: ${URL}  updated: ${updated}  rows: ${data.length} (cost 缺失 ${noCost} 行，只进表格不进图)`);
