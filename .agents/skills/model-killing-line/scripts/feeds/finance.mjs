@@ -40,8 +40,7 @@ import { today } from '../lib/dates.mjs';
 
 // 显示门槛（与 vc 的 MIN_SCORE 同义）：50 分及以下不上图也不上表。
 const MIN_SCORE = 50;
-// ⚡ 分数下限 = 显示门槛：门槛外的行本来就不上图，不可能当「高效」。
-const MIN_FAST = MIN_SCORE;
+// ⚡ 下限与前沿线同口径 = 高性价比区 Y 阈值（见 zone，60%），不再用显示门槛。
 
 export default {
   id: 'finance',
@@ -158,7 +157,7 @@ export default {
       OUT,
       uid: this.uid,
       valueOf: this.valueOf,
-      fastValueMin: MIN_FAST,
+      // ⚡ 下限走 renderCostChart 默认（= zone.value 60，与前沿线同口径）。
       effOf: this.effOf,
       yLabel: 'Vals Finance Index (%)',
       xLabel: 'Cost / Test（USD，log 轴）',
@@ -186,13 +185,15 @@ export default {
   // ==== 页面：集合 / 表格 / tooltip / 链接 ====
   compute(rows) {
     const plotted = rows.filter((r) => r.cost != null && r.cost > 0);
-    const frontier = frontierByCost(plotted, this.valueOf);
+    // 前沿候选先过高性价比区 Y 阈值（与 renderCostChart 默认 frontierFilter 同值）：线头至少在区内。
+    const frontier = frontierByCost(plotted.filter((r) => this.valueOf(r) > this.zone.value), this.valueOf);
     const frontIds = new Set(frontier.map(this.uid));
     return {
       plotted,
       frontier,
       survivors: frontIds,
-      fast: efficientSet(plotted, { uid: this.uid, valueOf: this.valueOf, effOf: this.effOf, frontIds, valueMin: MIN_FAST }),
+      // ⚡ 下限 = 高性价比区 Y 阈值（与 render 默认同值，别改回显示门槛 MIN_SCORE）
+      fast: efficientSet(plotted, { uid: this.uid, valueOf: this.valueOf, effOf: this.effOf, frontIds, valueMin: this.zone.value }),
       zone: plotted.filter((r) => inCostZone(this.zone, this.valueOf(r), r.cost)),
     };
   },
@@ -206,13 +207,13 @@ export default {
       + `<td class="num">${r.cost == null ? '—' : '$' + r.cost.toFixed(2)}</td>`
       + `<td class="num">${r.tokens_disp || '—'}</td>`
       + `<td class="num">${r.duration_disp || '—'}</td>`,
-    fastTip: `⚡ 次级高效：非前沿点，但 Duration per Test 更短且分数达标（>${MIN_FAST}）。前沿点已标 🔪，不重复标 ⚡，所以本榜最快的模型可能没有 ⚡ 徽标`,
+    fastTip: '⚡ 次级高效：非前沿点，但 Duration per Test 更短且分数达到高性价比区门槛（>60%）。前沿点已标 🔪，不重复标 ⚡，所以本榜最快的模型可能没有 ⚡ 徽标',
     anchorMissing: 'append',
     anchorNote: '锚点不在榜中',
     prevWord: '上一代',
-    // 「五榜暂缺」= 页面上五张代价轴榜（综合 / 网站应用构建 / 复杂任务 / 专业金融 / 科研执行）都没有它。
+    // 「六榜暂缺」= 页面上六张代价轴榜（综合 / 网站应用构建 / 复杂任务 / 专业金融 / 科研执行 / 游戏算法策略）都没有它。
     // 这张榜是三科全跑才上榜，比别的榜更容易缺模型，所以尾部文案要说明是"这几张都没测"。
-    freeTail: '五榜暂缺',
+    freeTail: '六榜暂缺',
   },
 
   tip: (m, logo) => tipCard(m, logo, m.fast ? [TIP_FAST] : [], [

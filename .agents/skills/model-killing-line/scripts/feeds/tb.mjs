@@ -18,11 +18,8 @@ import { inCostZone, zoneLabel } from '../lib/zones.mjs';
 import { tipCard, TIP_FAST } from '../lib/tip.mjs';
 import { today } from '../lib/dates.mjs';
 
-// ⚡ 分数下限：TB 没有显示门槛，但 0 分的行不能当「高效」——
-// ⚡ 本意是「被压制但跑得更快、依然交出可用的结果」；0 分跑得再快也没有用。
-// 下限取 10%：与高性价比区门槛 30% 之间留一档，仍能保住 Claude Fable 5.2 (65.15%)、
-// GPT-6.2 Astra (63.13%) 这两个高效点，同时把 2.52% / 0.51% / 0% 的三个行划掉。
-const MIN_TB_SCORE = 10;
+// ⚡ 下限与前沿线同口径 = 高性价比区 Y 阈值（30%，见 zone）：分数没过区线的点
+// 再快也不当「高效」。（旧门槛 10% 已废：区线以下的低分点不该拿 ⚡。）
 
 export default {
   id: 'tb',
@@ -48,7 +45,6 @@ export default {
   effOf: (r) => (r.duration_sec == null ? -Infinity : -r.duration_sec),
   // 高性价比区：Score > 30 且 cost < $2（与 vc 同一套口径）
   zone: { cost: 2, value: 30, labels: ['Score', 'Cost'] },
-  fastMin: MIN_TB_SCORE,   // ⚡ 分数下限（efficientSet 的 valueMin）
 
   // ==== 后处理（join.mjs）：这张榜"覆盖了谁" ====
   // lagRank 决定「多榜同时缺一个模型时先补哪张」：数值小的优先。
@@ -106,11 +102,7 @@ export default {
       OUT,
       uid: this.uid,
       valueOf: this.valueOf,
-      // ⚡ 分数下限：TB 没有显示门槛，但 0% 的行不能当「高效」——
-      // ⚡ 的本意是「被压制但跑得更快、依然交出可用的结果」；0 分跑得再快也没有用。
-      // 下限取 10%：与区门槛 30% 之间留一档，仍能保住 Claude Fable 5.2 (65.15%)、
-      // GPT-6.2 Astra (63.13%) 这两个高效点，同时把 2.52% / 0.51% / 0% 的三个行划掉。
-      fastValueMin: MIN_TB_SCORE,
+      // ⚡ 下限走 renderCostChart 默认（= zone.value 30，与前沿线同口径）。
       effOf: this.effOf,
       yLabel: 'Terminal-Bench 4.0 Score (%)',
       xLabel: 'Cost / Test（USD，log 轴）',
@@ -134,13 +126,15 @@ export default {
 
   compute(rows) {
     const plotted = rows.filter((r) => r.cost != null && r.cost > 0);
-    const frontier = frontierByCost(plotted, this.valueOf);
+    // 前沿候选先过高性价比区 Y 阈值（与 renderCostChart 默认 frontierFilter 同值）：线头至少在区内。
+    const frontier = frontierByCost(plotted.filter((r) => this.valueOf(r) > this.zone.value), this.valueOf);
     const frontIds = new Set(frontier.map(this.uid));
     return {
       plotted,
       frontier,
       survivors: frontIds,
-      fast: efficientSet(plotted, { uid: this.uid, valueOf: this.valueOf, effOf: this.effOf, frontIds, valueMin: MIN_TB_SCORE }),
+      // ⚡ 下限 = 高性价比区 Y 阈值（与 render 默认同值）
+      fast: efficientSet(plotted, { uid: this.uid, valueOf: this.valueOf, effOf: this.effOf, frontIds, valueMin: this.zone.value }),
       zone: plotted.filter((r) => inCostZone(this.zone, this.valueOf(r), r.cost)),
     };
   },
@@ -155,11 +149,11 @@ export default {
       + `<td class="num">${r.cost == null ? '—' : '$' + r.cost.toFixed(2)}</td>`
       + `<td class="num">${r.tokens_disp || '—'}</td>`
       + `<td class="num">${r.duration_disp || '—'}</td>`,
-    fastTip: '⚡ 次级高效：非前沿点，但 Duration per Test 更短且分数达标（≥10%）。前沿点已标 🔪，不重复标 ⚡，所以本榜最快的模型可能没有 ⚡ 徽标',
+    fastTip: '⚡ 次级高效：非前沿点，但 Duration per Test 更短且分数达到高性价比区门槛（>30%）。前沿点已标 🔪，不重复标 ⚡，所以本榜最快的模型可能没有 ⚡ 徽标',
     anchorMissing: 'append',
     anchorNote: '锚点不在榜中',
     prevWord: '上一代',
-    freeTail: '五榜暂缺',
+    freeTail: '六榜暂缺',
   },
 
   // Vals 两榜同构：三行硬数据（Score / Cost per Test / Tokens + Duration），只有榜单名不同

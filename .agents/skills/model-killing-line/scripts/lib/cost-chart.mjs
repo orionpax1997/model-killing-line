@@ -1,4 +1,4 @@
-// cost-chart.mjs — 「代价轴」类斩杀线的整图渲染（AA / Vibe Code / Terminal-Bench / Finance / Science 五张榜）
+// cost-chart.mjs — 「代价轴」类斩杀线的整图渲染（AA / Vibe Code / Terminal-Bench / Finance / Science / 游戏策略六张榜）
 //
 // 这些榜的 X 都是"越低越好"的代价轴（Cost per Task / Cost per Test，log 轴），Y 是能力分。
 // 它们原来各写一份 ~230 行的脚本，逐行相同（画布 → 高性价比区 → 网格/轴/刻度 → 前沿连线
@@ -22,14 +22,20 @@ import {
  *
  * @param allRows      原始行（本函数内部按 rowFilter 过滤出可绘制的点）
  * @param rowFilter    行过滤（默认 cost > 0）；被过滤掉的行只进表格
+ * @param frontierFilter 前沿候选过滤：只有通过的行才参与前沿扫描（决定连线/大圆）；
+ *                    通不过的行照常画成背景小圆点、只是不算 🔪。
+ *                    默认 = 分数 > 本榜高性价比区 Y 阈值（zone.value）：前沿线起点
+ *                    至少落在高性价比区里，最便宜的弱结果不配当线头。
+ *                    典型用法：分数太低的行不该当「前沿」标（最便宜的弱结果也算前沿没意义）。
  * @param uid          身份键（默认 r.model）
  * @param valueOf      Y 值（能力分）
  * @param effOf        效率维（pareto3 第三维，**越大越好**；时间类请取负号）
  * @param dataAttrs    (r, isFast, logoInfo) → data-* 属性串（tooltip 用）
  * @param dotOf        (r) → bgDotSvg 参数（背景小圆点外观；默认按 vc/tb 口径）
  * @param fastValueMin ⚡ 分数下限：低于此分数的行不进 ⚡ 集合。
- *                    「高效」= 被压制但跑得更快、依然交出可用的结果；0 分的行不能当高效。
- *                    各 feed 用自己的显示门槛值。默认 null = 不过滤。
+ *                    默认 = 本榜高性价比区 Y 阈值（zone.value），与前沿线起点同口径：
+ *                    ⚡ 只标分数过区线的非前沿点（区线下的点再快也不够「可用」）。
+ *                    不传 effOf 的榜视为没有效率维：不算 ⚡ 集合、图例不留蓝圈条目。
  * @param linkOf       (r) → 气泡文字的超链（null 则不可点）
  * @param legend       legendSvg entries
  */
@@ -73,16 +79,23 @@ export const renderCostChart = (cfg) => {
   } = cfg;
   const logoInfoOf = cfg.logoInfoOf ?? ((m) => commonLogoInfoOf(m));
 
-  const fastValueMin = cfg.fastValueMin ?? null;
+  // ⚡ 下限默认与前沿线同门槛（zone.value）：各 feed 的 compute() 必须同值，
+  // 否则图上蓝圈与表里 ⚡ 徽标会对不上。无 effOf = 本榜没有效率维，不算 ⚡ 集合。
+  const fastValueMin = cfg.fastValueMin ?? zone.value;
 
   const rows = allRows.filter(rowFilter);
   const dropped = allRows.length - rows.length;
 
   // ---- Pareto 前沿（2D：cost 升序 value 创新高，决定连线/大圆）----
-  const frontier = frontierByCost(rows, valueOf);
+  // frontierFilter 只收窄前沿候选集，不影响背景点（低分行照常画成普通dot，只是上不了线）。
+  // 默认门槛 = 高性价比区 Y 阈值（zone.value）：线头至少在区内，全榜统一口径；
+  // 各 feed 的 compute() 必须同值过滤，否则图上没上线、表里却有 🔪。
+  const frontier = frontierByCost(
+    rows.filter(cfg.frontierFilter ?? ((r) => valueOf(r) > zone.value)), valueOf);
   const frontIds = new Set(frontier.map(uid));
-  // fast 集（⚡ 蓝圈）：3D 差集 + 次级 2D 前沿（⚡ 分数下限见 fastValueMin）
-  const fastIds = efficientSet(rows, { uid, valueOf, effOf, frontIds, valueMin: fastValueMin });
+  // fast 集（⚡ 蓝圈）：3D 差集 + 次级 2D 前沿（⚡ 分数下限见 fastValueMin）；
+  // 无 effOf 的榜没有效率维，集合恒空（不打 ⚡，与订阅榜同约定）。
+  const fastIds = effOf ? efficientSet(rows, { uid, valueOf, effOf, frontIds, valueMin: fastValueMin }) : new Set();
 
   const LOGO_RING = COLORS.LOGO_RING;
   const plotW = svgW - padL - padR;
@@ -199,7 +212,8 @@ export const renderCostChart = (cfg) => {
     });
   }
 
-  s += legendSvg(legend, { padL, y: 38 });
+  // 无效率维的榜图例里也不留蓝圈条目（VALS_STYLE 的 legend 恒带这一项，按 label 滤掉）
+  s += legendSvg(effOf ? legend : legend.filter((e) => e.label !== 'efficient model'), { padL, y: 38 });
   s += chartTitleSvg(title, { padL });
   s += svgClose();
 

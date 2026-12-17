@@ -10,7 +10,7 @@
 // 以前这里是裸 top-level await：tb / go 这种可选源网络抖一下，整条管线就停在 fetch，
 // index.html 连上一轮的都生成不出来。
 //
-// 用法: node scripts/fetch.mjs                 # 默认集（aa/vc/tb/finance/science/openrouter；plans/go 默认不调）
+// 用法: node scripts/fetch.mjs                 # 默认集（aa/vc/tb/finance/science/game/openrouter；plans/go 默认不调）
 //       node scripts/fetch.mjs plans go        # 显式抓订阅两榜（依赖 aa-data.json，先跑 aa）
 //       node scripts/fetch.mjs vc tb           # 只抓这两张
 //       node scripts/fetch.mjs vc --dir /tmp/x # 换产物目录

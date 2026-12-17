@@ -41,14 +41,8 @@ import { inCostZone, zoneLabel } from '../lib/zones.mjs';
 import { tipCard, TIP_FAST } from '../lib/tip.mjs';
 import { today } from '../lib/dates.mjs';
 
-// ⚡ 分数下限：本榜没有显示门槛（全量上表），但 0/20 分的行不能当「高效」——
-// ⚡ 的本意是「被压制但跑得更快、依然交出可用的结果」。
-// 取 30%：榜上一半行（14/28）在 30 分以上，既保住中段那批便宜点，
-// 又把 20 多分的行（GPT-5.6 Luna 25.30、Inkling 2 Mini 23.58）划掉。
-// ⚠️ 本轮 ⚡ 名单是空的（正常结果，不是 bug）：唯一比前沿点更快的非前沿行是
-//    Gemini 3.1 Pro Preview (02/26) 18m03s / 27.38%，低于这个下限；
-//    再往上的点（GPT-6.2 Sol 19m00s / 57.76%）本身就在前沿上，只有 🔪 没有 ⚡。
-const MIN_FAST = 30;
+// ⚡ 下限与前沿线同口径 = 高性价比区 Y 阈值（50%，见 zone）：分数没过区线的点
+// 再快也不当「高效」。（旧门槛 30% 已废，与其余五榜统一。）
 
 export default {
   id: 'science',
@@ -161,7 +155,7 @@ export default {
       OUT,
       uid: this.uid,
       valueOf: this.valueOf,
-      fastValueMin: MIN_FAST,
+      // ⚡ 下限走 renderCostChart 默认（= zone.value 50，与前沿线同口径）。
       effOf: this.effOf,
       yLabel: 'Vals Science Index (%)',
       xLabel: 'Cost / Test（USD，log 轴）',
@@ -187,13 +181,15 @@ export default {
   // ==== 页面：集合 / 表格 / tooltip / 链接 ====
   compute(rows) {
     const plotted = rows.filter((r) => r.cost != null && r.cost > 0);
-    const frontier = frontierByCost(plotted, this.valueOf);
+    // 前沿候选先过高性价比区 Y 阈值（与 renderCostChart 默认 frontierFilter 同值）：线头至少在区内。
+    const frontier = frontierByCost(plotted.filter((r) => this.valueOf(r) > this.zone.value), this.valueOf);
     const frontIds = new Set(frontier.map(this.uid));
     return {
       plotted,
       frontier,
       survivors: frontIds,
-      fast: efficientSet(plotted, { uid: this.uid, valueOf: this.valueOf, effOf: this.effOf, frontIds, valueMin: MIN_FAST }),
+      // ⚡ 下限 = 高性价比区 Y 阈值（与 render 默认同值）
+      fast: efficientSet(plotted, { uid: this.uid, valueOf: this.valueOf, effOf: this.effOf, frontIds, valueMin: this.zone.value }),
       zone: plotted.filter((r) => inCostZone(this.zone, this.valueOf(r), r.cost)),
     };
   },
@@ -207,14 +203,14 @@ export default {
       + `<td class="num">${r.cost == null ? '—' : '$' + r.cost.toFixed(2)}</td>`
       + `<td class="num">${r.tokens_disp || '—'}</td>`
       + `<td class="num">${r.duration_disp || '—'}</td>`,
-    fastTip: `⚡ 次级高效：非前沿点，但 Duration per Test 更短且分数达标（>${MIN_FAST}%）。前沿点已标 🔪，不重复标 ⚡，所以本榜最快的模型可能没有 ⚡ 徽标`,
+    fastTip: '⚡ 次级高效：非前沿点，但 Duration per Test 更短且分数达到高性价比区门槛（>50%）。前沿点已标 🔪，不重复标 ⚡，所以本榜最快的模型可能没有 ⚡ 徽标',
     anchorMissing: 'append',
     anchorNote: '锚点不在榜中',
     prevWord: '上一代',
-    // 「五榜暂缺」= 页面上五张代价轴榜（综合 / 网站应用构建 / 复杂任务 / 专业金融 / 科研执行）
+    // 「六榜暂缺」= 页面上六张代价轴榜（综合 / 网站应用构建 / 复杂任务 / 专业金融 / 科研执行 / 游戏算法策略）
     // 都没有它。这张榜是三科全跑才上榜，比别的榜更容易缺模型，
     // 所以尾部文案要说明是"这几张都没测"。
-    freeTail: '五榜暂缺',
+    freeTail: '六榜暂缺',
   },
 
   tip: (m, logo) => tipCard(m, logo, m.fast ? [TIP_FAST] : [], [

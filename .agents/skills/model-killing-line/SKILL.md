@@ -1,6 +1,6 @@
 ---
 name: model-killing-line
-description: "Draws the 模型斩杀线 as one self-contained HTML page with cost-versus-score charts and joint 解读: Artificial Analysis, Vals AI Vibe Code Bench, Terminal-Bench, Finance Index, and Science Index. Use for 斩杀线, coding benchmark charts, or a Pareto frontier of models. The bundled scripts also render standalone CommandCode Max 10× and OpenCode Go quota charts."
+description: "Draws the 模型斩杀线 as one self-contained HTML page with cost-versus-score charts and joint 解读: Artificial Analysis, Vals AI Vibe Code Bench, Terminal-Bench, Finance Index, Science Index, and the self-hosted MODEL WAR 游戏算法策略 season board. Use for 斩杀线, coding benchmark charts, or a Pareto frontier of models. The bundled scripts also render standalone CommandCode Max 10× and OpenCode Go quota charts."
 ---
 
 # model-killing-line
@@ -65,6 +65,7 @@ lib/             ← 引擎，无榜单知识：绘图/表格/tooltip/网络/log
 | Terminal-Bench / 终端 | 复杂任务完成 |
 | Finance Index / 金融 | 专业金融分析 |
 | Science Index / 科研 | 科研任务执行 |
+| MODEL WAR 赛季榜（自办） | 游戏算法策略（tab 本身就是中文名，照写；赛季在数据层，解读不写赛季号） |
 
 摘要里 `──── 综合模型能力 ────` 这种小标题已经就是中文名，照抄即可；`check-obs.mjs` 会抓解读里残留的 `AA` / `Vibe Code` / `Terminal-Bench`。`OpenRouter` / `CommandCode` / `OpenCode` 是**产品名不是 benchmark**，照原样写。
 
@@ -90,7 +91,7 @@ lib/             ← 引擎，无榜单知识：绘图/表格/tooltip/网络/log
 
 OR Top Weekly 单独成段（量级读 `or-data.json` 的 `weekly_tokens`）。逐榜「⬜ 未实测」直接引用摘要清单，不回数据文件挑。⚡ 不要写成「跑得快」（那是同等分数下时长更短，须带分数说口径）。**图排版信息一律不写进解读**：气泡没放下、图上只有圆点、表里能查——这类跟选型无关，读者也不需要，摘要里的 `⚠️ 图上未标注` 只是提示你别依赖「图上有名字」这个前提，不是让你往正文抄。DTO 不推荐。
 
-**订阅两榜（CommandCode / OpenCode Go）不写进本期解读。** 它们不在页面的 `REPORT_FEEDS` 里（页面只有代价轴五张榜），解读再给它们写一段就是「读者在页面上找不到对应的图和表」。要看订阅数据：`render.mjs plans go` 单独出图 + `summary.mjs plans go` 单榜摘要。
+**订阅两榜（CommandCode / OpenCode Go）不写进本期解读。** 它们不在页面的 `REPORT_FEEDS` 里（页面只有六张代价轴榜），解读再给它们写一段就是「读者在页面上找不到对应的图和表」。要看订阅数据：`render.mjs plans go` 单独出图 + `summary.mjs plans go` 单榜摘要。
 
 ## 改代码前必读（按分支）
 
@@ -108,4 +109,4 @@ OR Top Weekly 单独成段（量级读 `or-data.json` 的 `weekly_tokens`）。�
 - `build.mjs` 打印的 frontier/fast/zone 名单与页面表格 🔪/⚡/区同一份 `compute()`，连阈值判据一起；`labeled: X/N` 的未放下项只是排版结果，**不进解读**。
 - `index.html`：hover 出卡片；行与模型名可点（OR 详情，无则搜索）；页头生成日期（`lib/dates.mjs` 的 `today()`，按 `REPORT_TZ` 算，**不是 UTC**），超 15 天过期提示。
 - 解读基于本轮数据且已跑 `check-obs`（仅提示）；📌 首条标题就是 **📌 太长不看**（不加「· 全榜三档」），**只有三档**（成本优先 / 效率优先 / 能力优先，名不能去掉，**不写「任务换人」段**）——三档都带跨榜佐证（不只 AA）；**三档各占一个 `<p>` 段落**，不能挤成一整块；语气像跟人说话，不照搬摘要罗列。
-- 解读只写页面上的五张代价轴榜（+ OR Top Weekly）；**订阅两榜（CommandCode / OpenCode Go）不进解读**——它们不在页面 tab 里。
+- 解读只写页面上的六张代价轴榜（+ OR Top Weekly）；游戏算法策略是自办赛季榜，分数是游戏内名次拟合的锚定战力指数，**只能定性比强弱档，不和智力/通过率混读**（见 `feeds/game.mjs` 头注释）；**订阅两榜（CommandCode / OpenCode Go）不进解读**——它们不在页面 tab 里。

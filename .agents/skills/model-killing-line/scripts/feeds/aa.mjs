@@ -278,9 +278,7 @@ export default {
       yLabel: 'Intelligence Index',
       xLabel: 'Cost per Task (USD, log 轴)',
       title: this.chartTitle,
-      // ⚡ 分数下限：与显示门槛（Index > 20）同口径——20 分一下的点本来不上图，
-      // 不可能当「高效」；把它也堵在 ⚡ 集合外（efficientSet 的 valueMin）。
-      fastValueMin: MIN_INDEX,
+      // ⚡ 下限走 renderCostChart 默认（= zone.value 35，与前沿线同口径），不再用显示门槛 20。
       zone: {
         cost: this.zone.cost, value: this.zone.value,
         subLabel: `${this.zone.labels[0]} &gt; ${this.zone.value} &amp; ${this.zone.labels[1]} &lt; $${this.zone.cost}`,
@@ -344,13 +342,16 @@ export default {
 
   compute(rows) {
     const plotted = rows.filter(plottable);
-    const frontier = frontierByCost(plotted, this.valueOf);
+    // 前沿候选先过高性价比区 Y 阈值（与 renderCostChart 默认 frontierFilter 同值）：
+    // 线头至少在区内，低分行只当普通背景点。
+    const frontier = frontierByCost(plotted.filter((r) => this.valueOf(r) > this.zone.value), this.valueOf);
     const frontIds = new Set(frontier.map(this.uid));
     return {
       plotted,
       frontier,
       survivors: frontIds,
-      fast: efficientSet(plotted, { uid: this.uid, valueOf: this.valueOf, effOf: this.effOf, frontIds, valueMin: MIN_INDEX }),
+      // ⚡ 下限 = 高性价比区 Y 阈值（与 render 默认同值，别改回显示门槛 MIN_INDEX）
+      fast: efficientSet(plotted, { uid: this.uid, valueOf: this.valueOf, effOf: this.effOf, frontIds, valueMin: this.zone.value }),
       zone: plotted.filter((r) => inCostZone(this.zone, this.valueOf(r), r.cost)),
     };
   },
@@ -366,12 +367,12 @@ export default {
       + `<td class="num">${costText(r.cost)}</td>`
       + `<td class="num">${r.time_per_task == null ? '—' : r.time_per_task + ' min'}</td>`
       + `<td class="num">${r.latency == null ? '—' : r.latency + ' s'}</td>`,
-    fastTip: '⚡ 次级高效：非前沿点，但 Time / Task 更短且 Index 达标（>20）。前沿点已标 🔪，不重复标 ⚡，所以本榜最快的模型可能没有 ⚡ 徽标',
+    fastTip: '⚡ 次级高效：非前沿点，但 Time / Task 更短且 Index 达到高性价比区门槛（>35）。前沿点已标 🔪，不重复标 ⚡，所以本榜最快的模型可能没有 ⚡ 徽标',
     // AA 表是终点站：找不到锚点就不插（否则整张表底部堆一排无关模型）
     anchorMissing: 'skip',
     // AA 表的推断话术里不说"上一代"（AA highlight 可能就是同代兄弟）
     prevWord: '',
-    freeTail: '五榜暂缺',
+    freeTail: '六榜暂缺',
   },
 
   // 卡片口径：head + 2 行硬数据，一句解释都不要

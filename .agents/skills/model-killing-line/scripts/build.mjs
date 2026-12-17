@@ -177,7 +177,7 @@ for (const b of boards) {
   const { feed, sets, rows } = b;
   const z = sets.zone ?? [];
   console.log(`${feed.id}: plotted ${sets.plotted?.length ?? sets.scored?.length ?? rows.length}/${rows.length} · `
-    + `frontier ${sets.survivors.size} · fast ${sets.fast?.size ?? 0} · zone ${z.length} (${zoneLabel(feed.zone)})`
+    + `frontier ${sets.survivors.size}${feed.effOf ? ` · fast ${sets.fast?.size ?? 0}` : ''} · zone ${z.length} (${zoneLabel(feed.zone)})`
     + (z.length ? `: ${z.map((r) => r.model).join(', ')}` : '')
     + (sets.worst ? ` · worst ${sets.worst.model}` : ''));
 }
@@ -216,11 +216,11 @@ const renderGuide = ({ feed, sets }) => {
           <details class="method">
             <summary>读图说明</summary>
             <div class="method-body">
-              <p>${escapeHtml(feed.note ?? '纵轴是这张榜的评测分数。')}横轴是单次任务成本，越往左越便宜，越往上得分越高。各榜测试的能力不同，分数只在本榜内比较。</p>
+              <p>${escapeHtml(feed.note ?? '纵轴是这张榜的评测分数。')}横轴越往左成本越低，越往上得分越高。各榜测试的能力不同，分数只在本榜内比较。</p>
               <dl class="chart-key">
                 <div><dt><i class="key-frontier" aria-hidden="true"></i>绿虚线 · 斩杀线</dt><dd>沿线的模型在成本和得分之间各有取舍。想压低成本，沿线往左看。想拿更高分，沿线往右看。</dd></div>
                 <div><dt><i class="key-zone" aria-hidden="true"></i>浅绿底 · 高性价比区</dt><dd>单次成本低于 $${cost}，且${metric}高于 ${score}。预算有限时可以先看这里。</dd></div>
-                <div><dt><i class="key-fast" aria-hidden="true"></i>蓝圈 · 高效模型</dt><dd>${sets.fast?.size ? '蓝圈标出部分达标的非前沿模型。分数接近时，可以比较它们做完一题要多久。' : '蓝圈用于标记部分达标的非前沿模型，本榜没有单独标出蓝圈。'}</dd></div>
+                ${feed.effOf ? `<div><dt><i class="key-fast" aria-hidden="true"></i>蓝圈 · 高效模型</dt><dd>${sets.fast?.size ? (feed.guideFast ?? '蓝圈标出部分达标的非前沿模型。分数接近时，可以比较它们做完一题要多久。') : '蓝圈用于标记部分达标的非前沿模型，本榜没有单独标出蓝圈。'}</dd></div>` : ''}
               </dl>
             </div>
           </details>`;
@@ -290,7 +290,7 @@ const html = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${SITE}：${titles}</title>
 <meta name="author" content="${AUTHOR}">
-<meta name="description" content="${SITE}：${titles}。按单次任务成本对主流大模型做性价比排名，含 Artificial Analysis 与 Vals AI 五张公开榜单。">
+<meta name="description" content="${SITE}：${titles}。按单次任务成本对主流大模型做性价比排名，含 Artificial Analysis 与 Vals AI 五张公开榜单及自办的游戏算法策略榜。">
 <meta name="copyright" content="${COPYRIGHT} · 内容 CC BY-SA 4.0 / 代码 Apache-2.0">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="${SITE}">

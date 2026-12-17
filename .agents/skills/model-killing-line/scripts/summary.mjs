@@ -431,7 +431,7 @@ for (const b of _dumpBoards) {
   // 订阅两榜根本没声明 effOf（没有效率维）：那里打 (none) 会被读成"恰好没有"，
   // 而实际是"本榜没这个维"——两者语义不同，直接说清楚。
   if (!feed.effOf) {
-    push('   （不适用：本榜没有效率维，"每月能跑多少次"说明不了快慢，不给 ⚡——上面的 (none) 不是"恰好没有"）');
+    push('   （不适用：本榜没有效率维，不给 ⚡——上面的 (none) 不是"恰好没有"）');
   } else if (!fastRows.length && sets.plotted?.length) {
     const timedRows = sets.plotted.filter((r) => feed.effOf(r) > -Infinity);
     if (timedRows.length) {
